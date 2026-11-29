@@ -54,7 +54,7 @@ class Settings:
     pcm_volume: float = 0.04651029
     ac_type: str = "壁挂式7.5kW"
     ac_setpoint: float = 27.0
-    fixed_ac_fraction: float = 0.55
+    fixed_ac_fraction: float = 0.10
     cells: int = 280
     pack_heat_capacity_kJ_K: float = 4200.0
     heat_gain_kW_at_1C: float = 5.0
@@ -121,12 +121,12 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
     if mode == "固定送风":
         # 固定风量 + 恒温器空调：达到35.8℃后按固定负荷补冷，不使用预测。
         fan = _clip(s.fixed_speed)
-        ac = 0.0 if tmax < 35.8 else _clip(s.fixed_ac_fraction)
+        ac = 0.0 if tmax < 34.0 else _clip(s.fixed_ac_fraction)
         valve = _clip(s.fixed_valve)
     elif mode == "固定阈值":
         # 当前状态阈值控制：风机分档运行，空调在35.8℃后分档介入。
         fan = 0.50 if tmax < 33.5 else (0.70 if tmax < 35.0 else 0.95)
-        ac = 0.0 if tmax < 35.0 else (0.10 if tmax < 35.8 else (0.22 if tmax < 36.5 else (0.38 if tmax < 37.5 else 0.55)))
+        ac = 0.0 if tmax < 34.5 else (0.06 if tmax < 35.3 else (0.12 if tmax < 36.0 else (0.18 if tmax < 37.0 else 0.25)))
         valve = 0.68 if spread < s.target_spread else 0.95
     else:
         z = np.asarray(zone if zone is not None else np.full(8, tmax), dtype=float)

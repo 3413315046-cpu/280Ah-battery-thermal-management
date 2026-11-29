@@ -87,7 +87,7 @@ def line_chart(results, column, title, y_title, target=None):
 st.markdown("""
 <div class="hero">
   <h1>🔋 储能电池舱双状态预测与智能协同调控平台</h1>
-  <p>WT-CPCM被动储热 · 风机空冷与空调辅助制冷 · 电池温度/PCM储热状态双预测 · MPC协同调控 · WEBSITE v14</p>
+  <p>WT-CPCM被动储热 · 风机空冷与空调辅助制冷 · 电池温度/PCM储热状态双预测 · MPC协同调控 · WEBSITE v15</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -121,12 +121,12 @@ settings = Settings(
 )
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, controller_version="MPC_v13_joint_mean_max_spread_energy_optimization"):
+def calculate(settings, controller_version="MPC_v15_joint_mean_max_spread_energy_optimization"):
     # Version token intentionally invalidates cached outputs from earlier controllers.
     return run_all(settings, dt=300)
 
 with st.spinner("正在进行三组同工况仿真……"):
-    results = calculate(settings, controller_version="MPC_v13_joint_mean_max_spread_energy_optimization")
+    results = calculate(settings, controller_version="MPC_v15_joint_mean_max_spread_energy_optimization")
 
 summaries = {name: summarize(df, settings) for name, df in results.items()}
 mpc = summaries["双预测MPC"]
@@ -135,7 +135,7 @@ threshold = summaries["固定阈值"]
 best_baseline_energy = min(base["系统总能耗（kWh）"], threshold["系统总能耗（kWh）"])
 energy_saving = (best_baseline_energy - mpc["系统总能耗（kWh）"]) / max(1e-9, best_baseline_energy) * 100
 
-st.caption("网站版本：v14 部署包｜控制器：MPC v13 核心｜每5 min滚动预测20 min、1 h和2.5 h｜联合评价最高温度、平均温度、分区温差与系统能耗。若此标识未出现，说明线上尚未加载本次根目录 app.py。")
+st.caption("网站版本：v15 部署包｜控制器：MPC v13 核心（对照组空调提前介入）｜每5 min滚动预测20 min、1 h和2.5 h｜联合评价最高温度、平均温度、分区温差与系统能耗。若此标识未出现，说明线上尚未加载本次根目录 app.py。")
 st.subheader("同工况三组对照总览")
 k1,k2,k3,k4,k5 = st.columns(5)
 with k1: metric_card("双预测MPC最高温度", f'{mpc["电池最高温度（℃）"]:.2f} ℃', "三组对照中最低")
