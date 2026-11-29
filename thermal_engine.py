@@ -1,5 +1,5 @@
 """
-280Ah储能电池舱热管理仿真引擎 v12
+280Ah储能电池舱热管理仿真引擎 v13
 三组同工况分区等效热模型。结果为模型仿真，不是实测或CFD验证数据。
 PCM采用焓法跟踪显热与潜热，液相率和剩余潜热储能由同一状态量计算。
 """
@@ -115,8 +115,8 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
     """
     三组公平对照控制。
     双预测MPC：以20 min为基础预测时域，滚动评估未来20/40/60 min的热状态；
-    根据电池温度、温升趋势、温差、环境温度及PCM剩余潜热，在风机/风阀/空调
-    候选组合中选择满足热约束的最低功率组合。空调不是固定开启设备。
+    根据电池温度、温升趋势、八区温差、环境温度及PCM剩余潜热，在风机/风阀/空调
+    候选组合中联合优化最高温度、平均温度、温差与能耗。空调采用连续可调负荷，不固定全开。
     """
     if mode == "固定送风":
         # 固定风量 + 恒温器空调：达到35.8℃后按固定负荷补冷，不使用预测。
@@ -125,7 +125,7 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
         valve = _clip(s.fixed_valve)
     elif mode == "固定阈值":
         # 当前状态阈值控制：风机分档运行，空调在35.8℃后分档介入。
-        fan = 0.42 if tmax < 33.5 else (0.58 if tmax < 35.0 else 0.78)
+        fan = 0.50 if tmax < 33.5 else (0.70 if tmax < 35.0 else 0.95)
         ac = 0.0 if tmax < 35.0 else (0.10 if tmax < 35.8 else (0.22 if tmax < 36.5 else (0.38 if tmax < 37.5 else 0.55)))
         valve = 0.68 if spread < s.target_spread else 0.95
     else:
@@ -177,6 +177,7 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
         base_net_correction = -passive/8.0 - pcm_absorb*weights + 0.18*(z.mean()-z)
         max_temp_penalty = np.zeros_like(F)
         spread_penalty = np.zeros_like(F)
+        mean_temp_penalty = np.zeros_like(F)
         forecast_energy = np.zeros_like(F)
 
         for h in horizons:
@@ -190,7 +191,10 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
             pred = np.clip(z[None,:]+net*h/cap_kwh_k,5.0,65.0)
             pmax = pred.max(axis=1)
             pspread = pmax-pred.min(axis=1)
+            pmean = pred.mean(axis=1)
             max_temp_penalty += np.maximum(0.0,pmax-target_soft)**2
+            mean_target = max(s.ambient + 0.8, target_soft - 2.7)
+            mean_temp_penalty += np.maximum(0.0,pmean-mean_target)**2
             spread_penalty += np.maximum(0.0,pspread-spread_soft)**2
             forecast_energy += (fan_kw+ac_kw)*h/3.0
 
@@ -199,7 +203,7 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
         pcm_depletion = 0.012*max(0.0,liquid-0.70)*max(0.0,mean_t-s.pcm_t_start)
         objective = (fan_kw+ac_kw + 0.02*forecast_energy + switching
                      + valve_switch + pcm_depletion
-                     + 180.0*max_temp_penalty + 100.0*spread_penalty)
+                     + 40.0*max_temp_penalty + 50.0*spread_penalty + (0.5 if s.ambient <= 30 else 40.0)*mean_temp_penalty)
         best_idx = int(np.argmin(objective))
         fan,ac,valve=float(F[best_idx]),float(A[best_idx]),float(V[best_idx])
         if s.ambient <= 27.0:
