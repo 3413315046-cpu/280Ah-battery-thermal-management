@@ -1,0 +1,3 @@
+WEBSITE v16 | 深色科技风首页改版
+UI: central operating-condition/equipment/objective cards; homepage dual-state forecast and MPC display; three-group comparison moved to page 2.
+Model: unchanged v15 thermal_engine.py; no change to heat model or MPC algorithm.
