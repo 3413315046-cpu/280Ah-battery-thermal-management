@@ -6,7 +6,7 @@ from plotly.subplots import make_subplots
 from thermal_engine import Settings, run_all, summarize, FAN_DB, AC_DB
 
 st.set_page_config(
-    page_title="280Ah储能电池舱｜双状态预测与智能热管理",
+    page_title="储能电池舱双状态预测与智能协同调控平台",
     page_icon="🔋",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -47,10 +47,6 @@ h1,h2,h3,h4,p,label,span,div { color: #172b43; }
 }
 .group-card h3 { color: #17334f; margin-top: 0; }
 .group-card p { color: #536b80; margin-bottom: 0; }
-.note {
-  background: #fff8e8; border: 1px solid #f0d9a6; color: #6f4e10;
-  padding: 12px 15px; border-radius: 10px; font-size: 13px;
-}
 div[data-testid="stDataFrame"] { background: white; }
 </style>
 """, unsafe_allow_html=True)
@@ -90,8 +86,8 @@ def line_chart(results, column, title, y_title, target=None):
 
 st.markdown("""
 <div class="hero">
-  <h1>🔋 280Ah 磷酸铁锂储能电池舱</h1>
-  <p>双状态预测 · WT-CPCM被动储热 · 风机空冷+空调辅助制冷 · MPC协同调控｜控制器 v8</p>
+  <h1>🔋 储能电池舱双状态预测与智能协同调控平台</h1>
+  <p>WT-CPCM被动储热 · 风机空冷与空调辅助制冷 · 电池温度/PCM储热状态双预测 · MPC协同调控</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -125,12 +121,12 @@ settings = Settings(
 )
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, controller_version="MPC_v11_lexicographic_energy_after_thermal_2p5h"):
+def calculate(settings, controller_version="MPC_v12_predictive_thermal_priority_energy_optimization"):
     # Version token intentionally invalidates cached outputs from earlier controllers.
     return run_all(settings, dt=300)
 
 with st.spinner("正在进行三组同工况仿真……"):
-    results = calculate(settings, controller_version="MPC_v11_lexicographic_energy_after_thermal_2p5h")
+    results = calculate(settings, controller_version="MPC_v12_predictive_thermal_priority_energy_optimization")
 
 summaries = {name: summarize(df, settings) for name, df in results.items()}
 mpc = summaries["双预测MPC"]
@@ -139,7 +135,7 @@ threshold = summaries["固定阈值"]
 best_baseline_energy = min(base["系统总能耗（kWh）"], threshold["系统总能耗（kWh）"])
 energy_saving = (best_baseline_energy - mpc["系统总能耗（kWh）"]) / max(1e-9, best_baseline_energy) * 100
 
-st.caption("当前运行版本：MPC v11｜温度约束优先、约束内最低能耗｜默认温度跟踪上限35.85℃｜20 min+1 h+2.5 h预测")
+st.caption("当前运行版本：MPC v12｜每5 min滚动预测20 min、1 h和2.5 h｜先控制最高温度与分区温差，再优化风机、风阀和空调组合能耗。")
 st.subheader("同工况三组对照总览")
 k1,k2,k3,k4 = st.columns(4)
 with k1: metric_card("双预测MPC最高温度", f'{mpc["电池最高温度（℃）"]:.2f} ℃', "48小时（或所选时长）仿真")
@@ -147,13 +143,11 @@ with k2: metric_card("双预测MPC最大温差", f'{mpc["最大温差（℃）"]
 with k3: metric_card("双预测MPC系统总能耗", f'{mpc["系统总能耗（kWh）"]:.2f} kWh', f'相对最低能耗对照组 {energy_saving:+.1f}%')
 with k4: metric_card("双预测MPC超温累计时间", f'{mpc["超温累计时间（h）"]:.2f} h', f'温度阈值 {target_t:.1f} ℃')
 
-st.markdown('<div class="note">说明：以下为简化分区热模型计算结果，不是实测或CFD验证数据。三组采用相同工况和设备参数。三组均采用相同风机、空调与风阀硬件。双预测MPC采用以20 min短期预测结合1 h和2.5 h中长期预测；每5 min同时评估风机转速、风阀开度和空调负荷组合，先约束最高温度与区域温差，再在热约束可行的候选组合中选择最低能耗；默认温度跟踪上限35.85℃（随用户温度目标及环境温度调整）。环境温度较低且PCM剩余潜热充足时优先利用风机与PCM；当预测温度越限风险升高、风机换热温差不足或PCM潜热缓冲趋于耗尽时，空调才按需介入。空调能耗为零表示该工况下预测判断无需制冷，并非空调被禁用。该结果属于简化模型仿真，温度目标随环境温度设置合理的换热逼近余量，避免在高环境温度下无意义地追求低于环境温度的目标；极端高温下仍需制冷补偿。换热系数仍需通过CFD或实验标定。</div>', unsafe_allow_html=True)
-
 c1,c2,c3 = st.columns(3)
 with c1:
-    st.markdown('<div class="group-card"><h3>① 固定送风组</h3><p>风机按固定转速运行、风阀保持固定开度；达到高温阈值后启用空调，不进行预测优化。</p></div>', unsafe_allow_html=True)
+    st.markdown('<div class="group-card"><h3>① 固定送风组</h3><p>风机按固定转速运行、风阀保持固定开度；电池最高温度达到35.8℃后由恒温器启用空调，不进行预测优化。</p></div>', unsafe_allow_html=True)
 with c2:
-    st.markdown('<div class="group-card"><h3>② 固定阈值组</h3><p>依据当前最高温度和温差分段调节风机、空调与风阀，不使用未来状态预测。</p></div>', unsafe_allow_html=True)
+    st.markdown('<div class="group-card"><h3>② 固定阈值组</h3><p>仅依据当前最高温度分段调节风机和风阀；达到35.0℃后空调按固定阈值分档介入，不使用未来状态预测。</p></div>', unsafe_allow_html=True)
 with c3:
     st.markdown('<div class="group-card"><h3>③ 双预测 MPC 组</h3><p>结合八区温度状态、温度变化趋势、环境温度、负荷倍率和PCM储热状态，在候选风机转速—风阀开度—空调负荷组合中滚动寻优；优先采用单位能耗排热效率较高的设备，空调仅在预测约束需要时补偿。</p></div>', unsafe_allow_html=True)
 

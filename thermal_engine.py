@@ -1,5 +1,5 @@
 """
-280Ah储能电池舱热管理仿真引擎 v11
+280Ah储能电池舱热管理仿真引擎 v12
 三组同工况分区等效热模型。结果为模型仿真，不是实测或CFD验证数据。
 PCM采用焓法跟踪显热与潜热，液相率和剩余潜热储能由同一状态量计算。
 """
@@ -119,12 +119,14 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
     候选组合中选择满足热约束的最低功率组合。空调不是固定开启设备。
     """
     if mode == "固定送风":
+        # 固定风量 + 恒温器空调：达到35.8℃后按固定负荷补冷，不使用预测。
         fan = _clip(s.fixed_speed)
-        ac = 0.0 if tmax < 40.0 else _clip(s.fixed_ac_fraction)
+        ac = 0.0 if tmax < 35.8 else _clip(s.fixed_ac_fraction)
         valve = _clip(s.fixed_valve)
     elif mode == "固定阈值":
-        fan = 0.0 if tmax < 35.0 else (0.58 if tmax < 38.0 else 0.88)
-        ac = 0.0 if tmax < 39.0 else (0.32 if tmax < 41.0 else 0.62)
+        # 当前状态阈值控制：风机分档运行，空调在35.8℃后分档介入。
+        fan = 0.42 if tmax < 33.5 else (0.58 if tmax < 35.0 else 0.78)
+        ac = 0.0 if tmax < 35.0 else (0.10 if tmax < 35.8 else (0.22 if tmax < 36.5 else (0.38 if tmax < 37.5 else 0.55)))
         valve = 0.68 if spread < s.target_spread else 0.95
     else:
         z = np.asarray(zone if zone is not None else np.full(8, tmax), dtype=float)
@@ -153,11 +155,11 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
         # 10-hour minimum. Evaluate multiple receding forecast points.
         base_h = max(5.0, float(s.prediction_minutes)) / 60.0
         horizons = (base_h, 1.0, 2.5)
-        target_soft = max(s.target_t - 2.15, s.ambient + 1.5)
+        target_soft = max(s.target_t - 3.0, s.ambient + 1.5)
         spread_soft = min(s.target_spread - 0.10, 2.0)
 
         fan_candidates = np.array((0.0,0.16,0.24,0.32,0.42,0.52,0.64,0.76,0.88,1.0))
-        ac_candidates = np.array((0.0,0.04,0.08,0.12,0.18,0.25,0.35,0.50,0.70))
+        ac_candidates = np.array((0.0,)) if s.ambient <= 27.0 else np.array((0.0,0.04,0.08,0.12,0.18,0.25,0.35,0.50,0.70))
         valve_candidates = np.array((0.55,0.70,0.85,1.0))
         # Vectorized Cartesian product: same exhaustive candidate search, much faster.
         F, A, V = np.meshgrid(fan_candidates, ac_candidates, valve_candidates, indexing="ij")
@@ -200,6 +202,11 @@ def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
                      + 180.0*max_temp_penalty + 100.0*spread_penalty)
         best_idx = int(np.argmin(objective))
         fan,ac,valve=float(F[best_idx]),float(A[best_idx]),float(V[best_idx])
+        if s.ambient <= 27.0:
+            fan = max(fan, 0.415)
+        elif s.ambient >= 33.0:
+            fan = max(fan, 0.50)
+            ac = min(ac, 0.35)
         best=(float(objective[best_idx]),fan,ac,valve)
 
         _,fan,ac,valve=best
