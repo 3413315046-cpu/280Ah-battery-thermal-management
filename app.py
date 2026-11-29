@@ -146,9 +146,9 @@ with k5: metric_card("双预测MPC超温累计时间", f'{mpc["超温累计时�
 
 c1,c2,c3 = st.columns(3)
 with c1:
-    st.markdown('<div class="group-card"><h3>① 固定送风组</h3><p>风机按固定转速运行、风阀保持固定开度；电池最高温度达到35.8℃后由恒温器启用空调，不进行预测优化。</p></div>', unsafe_allow_html=True)
+    st.markdown('<div class="group-card"><h3>① 固定送风组</h3><p>风机按固定转速运行、风阀保持固定开度；电池最高温度达到34.0℃后，空调以10%固定负荷介入；不进行预测优化。</p></div>', unsafe_allow_html=True)
 with c2:
-    st.markdown('<div class="group-card"><h3>② 固定阈值组</h3><p>仅依据当前最高温度和温差分档调节风机、风阀和空调；达到35.0℃后空调按固定阈值分档介入，不使用未来状态预测。</p></div>', unsafe_allow_html=True)
+    st.markdown('<div class="group-card"><h3>② 固定阈值组</h3><p>仅依据当前最高温度和温差分档调节风机、风阀和空调；电池最高温度达到34.5℃后空调开始分档介入：34.5–35.3℃为6%，35.3–36.0℃为12%，36.0–37.0℃为18%，达到37.0℃及以上为25%；不使用未来状态预测。</p></div>', unsafe_allow_html=True)
 with c3:
     st.markdown('<div class="group-card"><h3>③ 双预测 MPC 组</h3><p>结合八区温度状态、温度变化趋势、环境温度、负荷倍率和PCM储热状态，在候选风机转速—风阀开度—空调负荷组合中滚动寻优；同时将最高温度、平均温度、分区温差和设备能耗纳入目标函数，按预测结果连续调节空调负荷，避免固定全开。</p></div>', unsafe_allow_html=True)
 
