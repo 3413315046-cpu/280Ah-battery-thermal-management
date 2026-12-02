@@ -1,4 +1,4 @@
-# 储能电池舱双状态预测与智能协同调控平台 v20
+# 储能电池舱双状态预测与智能协同调控平台 v20.1
 
 ## 1. v20升级目标
 
@@ -141,7 +141,7 @@ v17原有六种工况×三组策略的48小时回归测试仍保留。软件测�
 - `cad192_mpc.py`：目标CAD 192状态开环/闭环控制接口；
 - `models/cad192/Stage19_4_192state_direct_contact_solver.py`：192状态BDF求解器；
 - `models/cad192/reference_Stage13_v4_1_solver.py`：WT-CPCM三级焓温函数；
-- `models/cad192/topology/`：Stage15 v4.7.1原始拓扑CSV；
+- `models/cad192/topology/`：Stage15 v4.7.1拓扑CSV（v20.1统一使用ASCII文件名，避免中文路径乱码）；
 - `templates/`：参数、热源、空气边界、PCM换热和执行器标定模板；
 - `stage19_3.py`：来源证据审查、界面热导辨识和独立温度对比工具；
 - `tests/`：v20目标CAD模型软件测试；
@@ -156,3 +156,12 @@ python models/cad192/Stage19_4_192state_direct_contact_solver.py --root models/c
 ```
 
 该命令使用物理换热导时序；v20网页工作台则统一使用参数JSON中的基准换热导乘以无量纲倍率CSV，避免参数JSON的`G_pcm_air_W_K_by_region`被列出却不参与网页模型计算。
+
+
+## 9. v20.1部署热修复
+- CAD拓扑CSV使用ASCII文件名：`topology_144_cell_map.csv`、`topology_168_cell_pcm_edges.csv`、`topology_204_cell_air_gap_edges.csv`、`topology_24_pcm_regions.csv`、`topology_5_interpack_air_gaps.csv`。
+- 求解器优先读取上述标准文件名；若未找到，会兼容查找旧`Stage15_v4_7_1_...`前缀文件。
+- `topology_5_interpack_air_gaps.csv`已随包补齐。
+- CAD拓扑资源加载异常会显示页面内诊断，不再以未处理异常导致整页中断。
+- 运行`python -m unittest tests.test_v20_1_hotfix -v`检查文件路径和默认工况策略排序。
+- 运行`python validation/validate_v20_1.py`执行完整回归。

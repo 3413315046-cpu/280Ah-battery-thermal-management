@@ -1,0 +1,6 @@
+﻿Gap_ID,Lower_Pack_ID,Upper_Pack_ID,Direction,Gap_mm_rounded,Solid_Contact,G_solid_contact_W_K,Air_Coupling_G_W_K,Status
+GAP_01,P01,P02,CAD Y / vertical stack,29,False,,,CAD间隙28.8mm四舍五入为29mm；禁止建立包间固体直接接触
+GAP_02,P02,P03,CAD Y / vertical stack,29,False,,,CAD间隙28.8mm四舍五入为29mm；禁止建立包间固体直接接触
+GAP_03,P03,P04,CAD Y / vertical stack,29,False,,,CAD间隙28.8mm四舍五入为29mm；禁止建立包间固体直接接触
+GAP_04,P04,P05,CAD Y / vertical stack,29,False,,,CAD间隙28.8mm四舍五入为29mm；禁止建立包间固体直接接触
+GAP_05,P05,P06,CAD Y / vertical stack,29,False,,,CAD间隙28.8mm四舍五入为29mm；禁止建立包间固体直接接触

@@ -1,0 +1,16 @@
+# v20.1 GitHub热修复上传清单
+
+请将以下文件上传到仓库根目录对应位置（不是再套一层版本文件夹）：
+
+1. 根目录 `app.py`（替换）
+2. 根目录 `thermal_engine.py`（替换）
+3. `models/cad192/Stage19_4_192state_direct_contact_solver.py`（替换）
+4. `models/cad192/topology/topology_144_cell_map.csv`（新增）
+5. `models/cad192/topology/topology_168_cell_pcm_edges.csv`（新增）
+6. `models/cad192/topology/topology_204_cell_air_gap_edges.csv`（新增）
+7. `models/cad192/topology/topology_24_pcm_regions.csv`（新增）
+8. `models/cad192/topology/topology_5_interpack_air_gaps.csv`（新增；当前仓库缺少该文件）
+
+其余v20文件保持不动即可。旧的乱码中文CSV可以暂时保留，v20.1求解器优先读取ASCII标准文件名，并兼容旧Stage15前缀文件。
+
+上传后，在Streamlit Cloud执行 Reboot app / Clear cache 后重新打开网站。

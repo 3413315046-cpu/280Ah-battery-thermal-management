@@ -1,0 +1,39 @@
+{
+  "version": "v20.1",
+  "overall": "PASS",
+  "scope": "deployment path fix, reduced-order default comparison, CAD192 software QA and existing regression",
+  "checks": [
+    {
+      "test": "v20.1部署路径与三策略指标测试",
+      "status": "PASS",
+      "return_code": 0,
+      "elapsed_s": 5.39,
+      "stdout_tail": "",
+      "stderr_tail": "\"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 718, in _warm_feature_flows\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 509, in _warm_drawing_and_image_flows\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/generated/interface/models.py\", line 32861, in bring_to_front\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/remote.py\", line 764, in __call__\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/client.py\", line 175, in call\nartifact_tool.rpc.client.RemoteError: Element ordering requires an owning element collection.\ntest_ascii_topology_assets_load (tests.test_v20_1_hotfix.V201HotfixTests.test_ascii_topology_assets_load) ... ok\ntest_default_48h_three_group_ranking (tests.test_v20_1_hotfix.V201HotfixTests.test_default_48h_three_group_ranking) ... ok\ntest_legacy_mojibake_or_original_chinese_names_are_supported_by_prefix (tests.test_v20_1_hotfix.V201HotfixTests.test_legacy_mojibake_or_original_chinese_names_are_supported_by_prefix) ... ok\n\n----------------------------------------------------------------------\nRan 3 tests in 0.991s\n\nOK\n"
+    },
+    {
+      "test": "v20目标CAD 192状态软件测试",
+      "status": "PASS",
+      "return_code": 0,
+      "elapsed_s": 8.56,
+      "stdout_tail": "",
+      "stderr_tail": "fact_tool/rpc/client.py\", line 175, in call\nartifact_tool.rpc.client.RemoteError: Element ordering requires an owning element collection.\ntest_actuator_map_gate_and_monotonicity (tests.test_v20_cad192.V20CAD192Tests.test_actuator_map_gate_and_monotonicity) ... ok\ntest_input_slicer_preserves_all_samples (tests.test_v20_cad192.V20CAD192Tests.test_input_slicer_preserves_all_samples) ... ok\ntest_open_loop_192_state_prediction (tests.test_v20_cad192.V20CAD192Tests.test_open_loop_192_state_prediction) ... ok\ntest_production_gate_rejects_unconfirmed_mapping (tests.test_v20_cad192.V20CAD192Tests.test_production_gate_rejects_unconfirmed_mapping) ... ok\ntest_production_gate_requires_traceable_evidence_id (tests.test_v20_cad192.V20CAD192Tests.test_production_gate_requires_traceable_evidence_id) ... ok\ntest_short_closed_loop_mpc (tests.test_v20_cad192.V20CAD192Tests.test_short_closed_loop_mpc) ... ok\ntest_synthetic_qa_one_step (tests.test_v20_cad192.V20CAD192Tests.test_synthetic_qa_one_step) ... ok\ntest_topology_exact_counts (tests.test_v20_cad192.V20CAD192Tests.test_topology_exact_counts) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 4.456s\n\nOK\n"
+    },
+    {
+      "test": "Stage19.3证据门禁测试",
+      "status": "PASS",
+      "return_code": 0,
+      "elapsed_s": 3.69,
+      "stdout_tail": "{\n  \"synthetic_G_regression\": \"PASS\",\n  \"wrong_source_rejection\": \"PASS\",\n  \"wrong_geometry_rejection\": \"PASS\",\n  \"missing_excitation_rejection\": \"PASS\",\n  \"synthetic_comparison\": \"PASS\",\n  \"train_validation_leakage_rejection\": \"PASS\",\n  \"missing_timestamps_rejection\": \"PASS\",\n  \"manifest_missing_evidence_rejection\": \"PASS\",\n  \"tests\": \"8\",\n  \"scope\": \"synthetic software tests only\"\n}\n",
+      "stderr_tail": "Spreadsheet runtime warmup failed during python startup\nTraceback (most recent call last):\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/patches/warm_spreadsheet_runtime_on_startup.py\", line 26, in warm_spreadsheet_runtime_on_startup\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 785, in warm_spreadsheet_runtime\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 718, in _warm_feature_flows\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 509, in _warm_drawing_and_image_flows\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/generated/interface/models.py\", line 32861, in bring_to_front\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/remote.py\", line 764, in __call__\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/client.py\", line 175, in call\nartifact_tool.rpc.client.RemoteError: Element ordering requires an owning element collection.\n"
+    },
+    {
+      "test": "v17六工况三策略48小时回归",
+      "status": "PASS",
+      "return_code": 0,
+      "elapsed_s": 17.13,
+      "stdout_tail": "PASS：6个48 h工况×3组策略；默认工况性能排序；20/46/47/48 h终点；温度、PCM和能耗守恒检查。\n",
+      "stderr_tail": "Spreadsheet runtime warmup failed during python startup\nTraceback (most recent call last):\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/patches/warm_spreadsheet_runtime_on_startup.py\", line 26, in warm_spreadsheet_runtime_on_startup\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 785, in warm_spreadsheet_runtime\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 718, in _warm_feature_flows\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/spreadsheet_warmup.py\", line 509, in _warm_drawing_and_image_flows\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/generated/interface/models.py\", line 32861, in bring_to_front\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/remote.py\", line 764, in __call__\n  File \"/tmp/tmp.QlpUkOUI9D/artifact_tool_v2-2.8.66/artifact_tool/rpc/client.py\", line 175, in call\nartifact_tool.rpc.client.RemoteError: Element ordering requires an owning element collection.\n"
+    }
+  ]
+}

@@ -47,7 +47,7 @@ class Settings:
     fans: int = 4
     fan_type: str = "EC轴流500mm"
     fixed_speed: float = 0.95
-    fixed_valve: float = 0.75
+    fixed_valve: float = 0.50
     target_t: float = 38.0
     target_spread: float = 3.0
     update_minutes: int = 5
@@ -156,22 +156,23 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
         return fan, ac, _clip(s.fixed_valve)
 
     if mode == "温度阈值控制":
+        # Current-state threshold control: no future-state prediction.
         if tmax < start_temp:
             fan, ac = 0.0, 0.0
         else:
-            fan = (0.72 if tmax < 34.0 else
-                   0.82 if tmax < 35.5 else
-                   0.90 if tmax < 37.0 else
-                   0.95 if tmax < 38.5 else 1.00)
-            ac_on = max(35.5,start_temp)
-            ac_off = max(34.8,start_temp-0.7)
+            fan = (0.80 if tmax < 34.0 else
+                   0.90 if tmax < 35.0 else
+                   0.96 if tmax < 36.0 else 1.00)
+            ac_on = max(34.8, start_temp)
+            ac_off = max(34.2, start_temp-0.6)
             ac_enabled = (tmax >= ac_on) if old_ac <= 0.02 else (tmax >= ac_off)
             ac = (0.0 if not ac_enabled else
-                  0.05 if tmax < 35.5 else
-                  0.08 if tmax < 36.5 else
-                  0.12 if tmax < 37.5 else 0.20)
-        # 该组只按温度阈值调节风机/空调，风阀采用固定开度，不做热点区预测均流。
-        return _clip(fan), _clip(ac), 0.55
+                  0.15 if tmax < 35.5 else
+                  0.20 if tmax < 36.5 else
+                  0.25 if tmax < 37.5 else 0.30)
+        # The common damper opening responds to the current eight-zone spread.
+        valve = 0.60 + 0.02*max(0.0, spread-2.0)
+        return _clip(fan), _clip(ac), _clip(valve)
 
     # MPC候选控制量。AC采用带滞回的温度准入，避免低温阶段长时间小负荷运行。
     fan_candidates = np.array([0.0,0.20,0.30,0.40,0.50,0.60,0.70,0.80,0.90,1.0])
@@ -203,9 +204,9 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     fan_kw = s.fans*_fan_spec(s)['rated_power_W']*F**3/1000.0
     ac_kw = _ac_spec(s)['rated_power_kW']*A**1.5
 
-    target_soft = max(s.ambient+1.0,s.target_t-3.5)
-    mean_soft = max(s.ambient+0.5,target_soft-1.5)
-    spread_soft = max(1.0,s.target_spread-0.4)
+    target_soft = max(s.ambient+1.0,s.target_t-4.0)
+    mean_soft = max(s.ambient+0.5,target_soft-2.0)
+    spread_soft = max(1.0,s.target_spread-0.6)
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
     future_zone = np.repeat(z[None,:],len(F),axis=0)
@@ -261,7 +262,7 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     # 风机按立方功率曲线计耗；空调额外乘以1.15的能耗权重，优先利用高效风冷。
     energy_cost = fan_kw+1.15*ac_kw
     switching = 0.045*np.abs(F-old_fan)+0.055*np.abs(A-old_ac)+0.012*np.abs(V-old_valve)
-    objective = (100.0*max_penalty+38.0*spread_penalty+60.0*mean_penalty
+    objective = (100.0*max_penalty+38.0*spread_penalty+100.0*mean_penalty
                  +0.70*energy_cost+0.85*pcm_penalty+switching)
     best = int(np.argmin(objective))
     return _clip(F[best]),_clip(A[best]),_clip(V[best])
@@ -316,9 +317,11 @@ def run_one(s, mode, dt=300):
             q_pcm *= 0.10
 
         local_cooling = (fan_cooling+ac_cooling)*cooling_pattern
-        if mode == "双状态预测协调调控组":
+        if mode in ("温度阈值控制", "双状态预测协调调控组"):
             dev = zone-zone.mean()
-            allocation = np.clip(1.0+0.34*dev/max(1.0,spread),0.58,1.42)
+            gain = 0.18 if mode == "温度阈值控制" else 0.34
+            lo, hi = (0.65, 1.35) if mode == "温度阈值控制" else (0.58, 1.42)
+            allocation = np.clip(1.0+gain*dev/max(1.0,spread),lo,hi)
             local_cooling = local_cooling*allocation
         local_load = load*heat_pattern
         net = local_load-local_cooling-passive/8.0

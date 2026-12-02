@@ -13,13 +13,34 @@ from scipy.integrate import solve_ivp
 from scipy.sparse import lil_matrix, csr_matrix
 import reference_Stage13_v4_1_solver as pcm
 
+def _topology_csv(topology_dir, canonical_name, legacy_prefix):
+    """Resolve topology assets without relying on Windows/ZIP Chinese filename encoding."""
+    topology_dir = Path(topology_dir)
+    canonical = topology_dir / canonical_name
+    if canonical.is_file():
+        return canonical
+    legacy = sorted(p for p in topology_dir.glob(f"{legacy_prefix}*.csv") if p.is_file())
+    if len(legacy) == 1:
+        return legacy[0]
+    available = sorted(p.name for p in topology_dir.glob("*.csv"))
+    if not legacy:
+        raise FileNotFoundError(
+            f"缺少CAD拓扑文件：{canonical_name}；兼容查找前缀：{legacy_prefix}；"
+            f"当前目录CSV：{available}"
+        )
+    raise FileNotFoundError(
+        f"CAD拓扑文件前缀{legacy_prefix}匹配到多个文件："
+        f"{[p.name for p in legacy]}；请保留唯一的标准文件{canonical_name}"
+    )
+
+
 def load_topology(root):
     t=Path(root)/"topology"
-    cells=pd.read_csv(t/"Stage15_v4_7_1_144电芯整数CAD坐标映射.csv")
-    cp=pd.read_csv(t/"Stage15_v4_7_1_168条电芯PCM直接接触候选边.csv")
-    cc=pd.read_csv(t/"Stage15_v4_7_1_204条电芯间空气隙候选边.csv")
-    regions=pd.read_csv(t/"Stage15_v4_7_1_24个侧面PCM区域几何参数.csv")
-    gaps=pd.read_csv(t/"Stage15_v4_7_1_5个包间空气间隙.csv")
+    cells=pd.read_csv(_topology_csv(t,"topology_144_cell_map.csv","Stage15_v4_7_1_144"))
+    cp=pd.read_csv(_topology_csv(t,"topology_168_cell_pcm_edges.csv","Stage15_v4_7_1_168"))
+    cc=pd.read_csv(_topology_csv(t,"topology_204_cell_air_gap_edges.csv","Stage15_v4_7_1_204"))
+    regions=pd.read_csv(_topology_csv(t,"topology_24_pcm_regions.csv","Stage15_v4_7_1_24"))
+    gaps=pd.read_csv(_topology_csv(t,"topology_5_interpack_air_gaps.csv","Stage15_v4_7_1_5"))
     cell_ids=cells.Cell_ID.astype(str).tolist()
     pcm_ids=regions.PCM_Region_ID.astype(str).tolist()
     ci={v:i for i,v in enumerate(cell_ids)}

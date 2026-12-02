@@ -1,10 +1,6 @@
-WEBSITE v20 | 目标CAD模型与闭环MPC升级
-UI: 保留v17深色科技首页和三组48小时同工况对照；新增第三页目标CAD模型工作台。
-Reduced-order model: 原8区三策略模型保持不变。
-Target CAD model: 144 cell temperatures + 24 PCM enthalpies + 24 PCM Tmax histories = 192 ODE states.
-Topology: 168 cell-PCM direct-contact candidate edges; 204 cell-cell air-gap candidate edges; 5 inter-pack air gaps; no pack-case nodes or shared top/bottom PCM boards.
-Controller: receding-horizon MPC controls fan rpm, valve opening, AC load; feedback state each control interval.
-Energy: fan + AC + valve + auxiliary; auxiliary power must be supplied in actuator calibration file.
-Solver: BDF with sparse Jacobian dependency pattern.
-Validation: v20 CAD192 software tests + Stage19.3 evidence tests + v17 6-scenario x 3-strategy 48h regression.
-Caution: formal target-CAD prediction remains blocked until parameter provenance, native SolidWorks orientation mapping, actuator calibration and WT-CPCM proxy authorization are complete.
+WEBSITE v20.1 | CAD拓扑部署热修复与三策略控制优化
+Deployment: ASCII topology filenames; legacy Stage15 prefix fallback; missing 5 inter-pack air-gap CSV included.
+App: CAD asset loading failure is caught and reported without taking down the home and comparison tabs.
+Reduced-order default controller: fixed-flow baseline, current-temperature threshold control with current-zone feedback, dual-state predictive MPC.
+MPC objective: stronger maximum-temperature, mean-temperature and zone-spread priorities; energy optimized after thermal objectives.
+Default benchmark outputs are computed dynamically by thermal_engine.py; no metric values are hardcoded into the dashboard.
