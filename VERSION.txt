@@ -1,2 +1,1 @@
-WEBSITE v20.2 | MPC空调参与优化
-Scope: thermal_engine.py patch only; no CAD changes.
+WEBSITE v20.3 | MPC air-conditioner early dispatch fix
