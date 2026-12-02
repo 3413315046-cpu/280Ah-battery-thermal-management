@@ -1,0 +1,3 @@
+﻿time_s,ambient_temperature_C,fan_state,dataset_id,source_type,target_model_id
+0.0,,0,,,280Ah_144cell_6pack_WT-CPCM_v1
+60.0,,0,,,280Ah_144cell_6pack_WT-CPCM_v1

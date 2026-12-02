@@ -1,0 +1,158 @@
+{
+  "schema_version": "1.0",
+  "target_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+  "notes": "空值必须由实测/厂家曲线/经验证CFD填写；fan G_multiplier相对0rpm自然对流基准；AC supply_air_delta_C为送风温度相对环境温度的变化量。",
+  "fan_map": [
+    {
+      "rpm": 0,
+      "G_multiplier": 1.0,
+      "power_kW": 0.0
+    },
+    {
+      "rpm": 900,
+      "G_multiplier": null,
+      "power_kW": null
+    },
+    {
+      "rpm": 1800,
+      "G_multiplier": null,
+      "power_kW": null
+    }
+  ],
+  "valve_map": [
+    {
+      "opening_pct": 50,
+      "region_G_multipliers": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "power_kW": null
+    },
+    {
+      "opening_pct": 75,
+      "region_G_multipliers": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "power_kW": null
+    },
+    {
+      "opening_pct": 100,
+      "region_G_multipliers": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "power_kW": null
+    }
+  ],
+  "ac_map": [
+    {
+      "load_pct": 0,
+      "supply_air_delta_C": 0.0,
+      "power_kW": 0.0
+    },
+    {
+      "load_pct": 50,
+      "supply_air_delta_C": null,
+      "power_kW": null
+    },
+    {
+      "load_pct": 100,
+      "supply_air_delta_C": null,
+      "power_kW": null
+    }
+  ],
+  "provenance": {
+    "fan_map": {
+      "source": null,
+      "status": null,
+      "evidence_id": null,
+      "evidence_file": null
+    },
+    "valve_map": {
+      "source": null,
+      "status": null,
+      "evidence_id": null,
+      "evidence_file": null
+    },
+    "ac_map": {
+      "source": null,
+      "status": null,
+      "evidence_id": null,
+      "evidence_file": null
+    },
+    "auxiliary_power": {
+      "source": null,
+      "status": null,
+      "evidence_id": null,
+      "evidence_file": null
+    }
+  },
+  "auxiliary_power_kW": null
+}

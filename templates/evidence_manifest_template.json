@@ -1,0 +1,106 @@
+{
+  "target_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+  "wt_cpcm_stage2_3_proxy_approved": false,
+  "independent_validation_dataset_confirmed": false,
+  "evidence": [
+    {
+      "evidence_id": null,
+      "parameter_group": "cell_thermal_capacity",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "case_thermal_capacity",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "cell_case_conductance",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "case_case_conductance",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "case_pcm_conductance",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "pcm_mass",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "pcm_specific_heat",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "pcm_air_G_flow",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "cell_heat_source",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "inlet_air_boundary",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    },
+    {
+      "evidence_id": null,
+      "parameter_group": "temperature_observations",
+      "applicable_model_id": "280Ah_144cell_6pack_WT-CPCM_v1",
+      "source_type": null,
+      "file": null,
+      "verified": false,
+      "source_detail": null
+    }
+  ]
+}

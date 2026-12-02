@@ -1,0 +1,31 @@
+{
+  "version": "v20",
+  "overall": "PASS",
+  "scope": "software QA and v17 reduced-order regression; not target-cabinet physical accuracy acceptance",
+  "checks": [
+    {
+      "test": "v20目标CAD 192状态与闭环MPC测试",
+      "status": "PASS",
+      "return_code": 0,
+      "elapsed_seconds": 5.87,
+      "stdout_tail": "",
+      "stderr_tail": "test_actuator_map_gate_and_monotonicity (tests.test_v20_cad192.V20CAD192Tests.test_actuator_map_gate_and_monotonicity) ... ok\ntest_input_slicer_preserves_all_samples (tests.test_v20_cad192.V20CAD192Tests.test_input_slicer_preserves_all_samples) ... ok\ntest_open_loop_192_state_prediction (tests.test_v20_cad192.V20CAD192Tests.test_open_loop_192_state_prediction) ... ok\ntest_production_gate_rejects_unconfirmed_mapping (tests.test_v20_cad192.V20CAD192Tests.test_production_gate_rejects_unconfirmed_mapping) ... ok\ntest_production_gate_requires_traceable_evidence_id (tests.test_v20_cad192.V20CAD192Tests.test_production_gate_requires_traceable_evidence_id) ... ok\ntest_short_closed_loop_mpc (tests.test_v20_cad192.V20CAD192Tests.test_short_closed_loop_mpc) ... ok\ntest_synthetic_qa_one_step (tests.test_v20_cad192.V20CAD192Tests.test_synthetic_qa_one_step) ... ok\ntest_topology_exact_counts (tests.test_v20_cad192.V20CAD192Tests.test_topology_exact_counts) ... ok\n\n----------------------------------------------------------------------\nRan 8 tests in 4.596s\n\nOK\n"
+    },
+    {
+      "test": "Stage19.3证据门禁测试",
+      "status": "PASS",
+      "return_code": 0,
+      "elapsed_seconds": 0.72,
+      "stdout_tail": "{\n  \"synthetic_G_regression\": \"PASS\",\n  \"wrong_source_rejection\": \"PASS\",\n  \"wrong_geometry_rejection\": \"PASS\",\n  \"missing_excitation_rejection\": \"PASS\",\n  \"synthetic_comparison\": \"PASS\",\n  \"train_validation_leakage_rejection\": \"PASS\",\n  \"missing_timestamps_rejection\": \"PASS\",\n  \"manifest_missing_evidence_rejection\": \"PASS\",\n  \"tests\": \"8\",\n  \"scope\": \"synthetic software tests only\"\n}\n",
+      "stderr_tail": ""
+    },
+    {
+      "test": "v17六工况三策略48小时回归",
+      "status": "PASS",
+      "return_code": 0,
+      "elapsed_seconds": 13.19,
+      "stdout_tail": "PASS：6个48 h工况×3组策略；默认工况性能排序；20/46/47/48 h终点；温度、PCM和能耗守恒检查。\n",
+      "stderr_tail": ""
+    }
+  ]
+}

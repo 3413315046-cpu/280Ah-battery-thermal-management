@@ -2,9 +2,15 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
+import json
+import hashlib
+from pathlib import Path
 
 from thermal_engine import Settings, run_all, summarize, FAN_DB, AC_DB
+from cad192_mpc import (load_cad_assets, run_open_loop, run_closed_loop_mpc,
+                        summarize_192, validate_parameter_document,
+                        validate_actuator_map, run_synthetic_qa)
+from stage19_3 import audit_manifest
 
 st.set_page_config(
     page_title="储能电池舱双状态预测与智能协同调控平台",
@@ -13,7 +19,6 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# 全深色科技展示界面；所有输入集中在主页面，便于整页截图。
 st.markdown("""
 <style>
 :root { color-scheme: dark; }
@@ -23,64 +28,85 @@ st.markdown("""
 }
 [data-testid="stHeader"] { background: rgba(5,14,26,.92) !important; }
 [data-testid="stSidebar"], [data-testid="collapsedControl"] { display:none !important; }
-.block-container { max-width: 1720px; padding: 1.35rem 2.2rem 2.4rem; }
-h1,h2,h3,h4,p,label,span,div { color: #e8f2ff; }
+.block-container { max-width: 1740px; padding: 1.25rem 2.1rem 2.4rem; }
+h1,h2,h3,h4,p,label,span { color: #e8f2ff; }
 [data-testid="stMarkdownContainer"] p,
 [data-testid="stWidgetLabel"], [data-testid="stMetricLabel"],
 [data-testid="stCaptionContainer"] { color: #a9c0d9 !important; }
-[data-testid="stNumberInput"] input, [data-baseweb="select"] > div,
-[data-testid="stSlider"] [data-baseweb="slider"] { color: #eaf4ff !important; }
-[data-testid="stSelectbox"] [data-baseweb="select"] > div,
-[data-testid="stNumberInput"] input { background:#10253b !important; border-color:#2c5274 !important; }
-div[data-testid="stTabs"] button { color:#a9c0d9 !important; font-weight:700; }
-div[data-testid="stTabs"] button[aria-selected="true"] { color:#55d8ff !important; border-bottom-color:#21c8f6 !important; }
-div[data-testid="stDownloadButton"] button { background:#123653; color:#eaf6ff; border:1px solid #2a7194; }
-div[data-testid="stDataFrame"] { background:#0e2033; }
+[data-testid="stNumberInput"] input, [data-baseweb="select"] > div {
+  color:#eaf4ff !important; background:#10253b !important; border-color:#2c5274 !important;
+}
+div[data-testid="stTabs"] button { color:#a9c0d9 !important; font-weight:750; }
+div[data-testid="stTabs"] button[aria-selected="true"] {
+  color:#55d8ff !important; border-bottom-color:#21c8f6 !important;
+}
+div[data-testid="stDownloadButton"] button {
+  background:#123653; color:#eaf6ff; border:1px solid #2a7194;
+}
+[data-testid="stVerticalBlockBorderWrapper"] {
+  background:linear-gradient(145deg,rgba(18,43,67,.96),rgba(10,28,46,.96));
+  border:1px solid #244966; border-radius:17px; padding:12px 15px;
+  box-shadow:0 8px 28px rgba(0,0,0,.16);
+}
+div[data-testid="stPlotlyChart"] {
+  background:#0d2033; border:1px solid #254660; border-radius:16px;
+  padding:5px 7px; margin-bottom:10px;
+}
+div[data-testid="stExpander"] { border:1px solid #244966; border-radius:14px; background:#0d2033; }
+hr { border-color:#25445f !important; }
 .hero {
   position:relative; overflow:hidden; padding:30px 34px 28px; border-radius:22px;
   background:linear-gradient(112deg,#0c2440 0%,#104b68 52%,#087f89 100%);
   border:1px solid rgba(93,218,255,.38); margin-bottom:18px;
   box-shadow:0 18px 55px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.10);
 }
-.hero:after { content:""; position:absolute; width:380px; height:380px; right:-90px; top:-210px;
+.hero:after {
+  content:""; position:absolute; width:380px; height:380px; right:-90px; top:-210px;
   border:1px solid rgba(110,232,255,.23); border-radius:50%;
-  box-shadow:0 0 0 28px rgba(110,232,255,.035),0 0 0 58px rgba(110,232,255,.025); }
-.hero h1 { color:#fff !important; -webkit-text-fill-color:#fff !important;
+  box-shadow:0 0 0 28px rgba(110,232,255,.035),0 0 0 58px rgba(110,232,255,.025);
+}
+.hero h1 {
+  color:#fff !important; -webkit-text-fill-color:#fff !important;
   font-size:clamp(1.8rem,3.2vw,3rem); line-height:1.2; font-weight:900;
-  letter-spacing:.025em; margin:0; text-shadow:0 2px 20px rgba(0,0,0,.32); }
+  letter-spacing:.025em; margin:0; text-shadow:0 2px 20px rgba(0,0,0,.32);
+}
 .hero p { color:#d8f5ff !important; font-size:1.02rem; margin:.9rem 0 0; }
 .hero-tag { color:#7deaff; font-size:12px; letter-spacing:.18em; font-weight:800; margin-bottom:9px; }
-.section-head { font-size:1.25rem; font-weight:850; color:#f2f8ff; margin:18px 0 12px; }
-.panel {
-  background:linear-gradient(145deg,rgba(18,43,67,.96),rgba(10,28,46,.96));
-  border:1px solid #244966; border-radius:17px; padding:18px 20px;
-  box-shadow:0 8px 28px rgba(0,0,0,.16); min-height:100%;
-}
-.panel-title { color:#77dfff; font-size:14px; font-weight:800; letter-spacing:.04em; margin-bottom:12px; }
+.section-head { font-size:1.24rem; font-weight:850; color:#f2f8ff; margin:18px 0 12px; }
+.panel-title { color:#77dfff; font-size:14px; font-weight:800; letter-spacing:.04em; margin-bottom:10px; }
 .kpi {
   background:linear-gradient(145deg,#142f4a,#0d2238); border:1px solid #28516f;
-  border-radius:16px; padding:17px 19px; min-height:126px;
+  border-radius:16px; padding:15px 17px; min-height:116px;
   box-shadow:0 8px 26px rgba(0,0,0,.18); position:relative; overflow:hidden;
 }
 .kpi:before { content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:#27c8ec; }
+.kpi-good:before { background:#21d6b1; }
+.kpi-warn:before { background:#ffb454; }
 .kpi-label { color:#9db9d3; font-size:13px; font-weight:700; }
-.kpi-value { color:#f4fbff; font-size:clamp(24px,2vw,34px); font-weight:900; margin-top:12px; white-space:nowrap; }
+.kpi-value { color:#f4fbff; font-size:clamp(22px,1.8vw,31px); font-weight:900; margin-top:10px; white-space:nowrap; }
 .kpi-sub { color:#60d9e9; font-size:12px; margin-top:5px; }
-.kpi-alert:before { background:#ffb454; }
-.chart-panel { background:#0d2033; border:1px solid #254660; border-radius:17px; padding:8px 10px 2px; }
-.status-pill { display:inline-block; padding:5px 10px; border-radius:999px; color:#8ff1dc;
-  background:rgba(15,185,151,.12); border:1px solid rgba(15,205,168,.34); font-size:12px; font-weight:800; }
-div[data-testid="stExpander"] { border:1px solid #244966; border-radius:14px; background:#0d2033; }
-hr { border-color:#25445f !important; }
-.small-note { color:#8ca9c4; font-size:12px; }
+.status-pill {
+  display:inline-block; padding:5px 10px; border-radius:999px; color:#8ff1dc;
+  background:rgba(15,185,151,.12); border:1px solid rgba(15,205,168,.34);
+  font-size:12px; font-weight:800;
+}
+.strategy-text { color:#b8cde0; font-size:13px; line-height:1.65; }
 </style>
 """, unsafe_allow_html=True)
 
-COLORS = {"固定送风":"#8ca4bd", "固定阈值":"#3c9be8", "双预测MPC":"#17d6bd"}
-DARK = "#0d2033"
+GROUPS = ["定速送风", "温度阈值控制", "双状态预测协调调控组"]
+COLORS = {
+    "定速送风": "#e5a64b",
+    "温度阈值控制": "#f07862",
+    "双状态预测协调调控组": "#20d6b2",
+}
 
-def metric_card(label, value, sub="", alert=False):
-    cls = "kpi kpi-alert" if alert else "kpi"
+def metric_card(label, value, sub="", tone=""):
+    cls = "kpi"
+    if tone == "good":
+        cls += " kpi-good"
+    elif tone == "warn":
+        cls += " kpi-warn"
     st.markdown(
         f'<div class="{cls}"><div class="kpi-label">{label}</div>'
         f'<div class="kpi-value">{value}</div><div class="kpi-sub">{sub}</div></div>',
@@ -89,216 +115,542 @@ def metric_card(label, value, sub="", alert=False):
 
 def dark_chart(fig, height=350, legend=True):
     fig.update_layout(
-        template="plotly_dark", height=height, paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(7,20,34,.55)", font=dict(color="#d8e8f7",size=12),
-        margin=dict(l=28,r=25,t=58,b=38), hovermode="x unified",
-        legend=dict(orientation="h",y=-.23,font=dict(color="#bcd2e5",size=11)) if legend else None,
+        template="plotly_dark", height=height,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(7,20,34,.55)",
+        font=dict(color="#d8e8f7", size=12),
+        margin=dict(l=28, r=25, t=58, b=42), hovermode="x unified",
+        legend=dict(orientation="h", y=-.23, font=dict(color="#bcd2e5", size=11)) if legend else None,
     )
-    fig.update_xaxes(showgrid=True,gridcolor="rgba(112,157,190,.18)",zeroline=False,
-                     tickfont=dict(color="#a9c0d9"),title_font=dict(color="#c4d8e9"))
-    fig.update_yaxes(showgrid=True,gridcolor="rgba(112,157,190,.18)",zeroline=False,
-                     tickfont=dict(color="#a9c0d9"),title_font=dict(color="#c4d8e9"))
+    fig.update_xaxes(showgrid=True, gridcolor="rgba(112,157,190,.18)", zeroline=False,
+                     tickfont=dict(color="#a9c0d9"), title_font=dict(color="#c4d8e9"))
+    fig.update_yaxes(showgrid=True, gridcolor="rgba(112,157,190,.18)", zeroline=False,
+                     tickfont=dict(color="#a9c0d9"), title_font=dict(color="#c4d8e9"))
     return fig
 
-def trend_chart(df, column, title, y_title, color="#17d6bd", target=None):
-    fig=go.Figure()
-    fig.add_trace(go.Scatter(x=df.time_h,y=df[column],mode="lines",name=title,
-        line=dict(color=color,width=3),fill="tozeroy",fillcolor="rgba(23,214,189,.07)"))
+def trend_chart(df, column, title, y_title, color="#17d6bd", target=None, height=330):
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=df.time_h, y=df[column], mode="lines", name=title,
+        line=dict(color=color, width=2.8),
+        fill="tozeroy", fillcolor="rgba(23,214,189,.07)"
+    ))
     if target is not None:
-        fig.add_hline(y=target,line_dash="dash",line_color="#ffb454",
-                      annotation_text=f"目标 {target:g} ℃",annotation_font_color="#ffca7d")
-    fig.update_layout(title=dict(text=title,font=dict(size=17,color="#edf7ff")),
-                      xaxis_title="仿真时间（h）",yaxis_title=y_title)
-    return dark_chart(fig,330,False)
+        fig.add_hline(y=target, line_dash="dash", line_color="#ffb454",
+                      annotation_text=f"目标 {target:g} ℃", annotation_font_color="#ffca7d")
+    fig.update_layout(title=dict(text=title, font=dict(size=17, color="#edf7ff")),
+                      xaxis_title="仿真时间（h）", yaxis_title=y_title)
+    return dark_chart(fig, height, False)
 
-def comparison_chart(results, col, title, y_title, target=None):
-    fig=go.Figure()
-    for name,df in results.items():
-        fig.add_trace(go.Scatter(x=df.time_h,y=df[col],mode="lines",name=name,
-            line=dict(color=COLORS[name],width=3 if name=="双预测MPC" else 2)))
+def comparison_chart(results, column, title, y_title, target=None, height=355):
+    fig = go.Figure()
+    for name in GROUPS:
+        df = results[name]
+        fig.add_trace(go.Scatter(
+            x=df.time_h, y=df[column], mode="lines", name=name,
+            line=dict(color=COLORS[name], width=3 if name == "双状态预测协调调控组" else 2.2)
+        ))
     if target is not None:
-        fig.add_hline(y=target,line_dash="dash",line_color="#ffb454")
-    fig.update_layout(title=dict(text=title,font=dict(size=17,color="#edf7ff")),
-                      xaxis_title="仿真时间（h）",yaxis_title=y_title)
-    return dark_chart(fig,360)
+        fig.add_hline(y=target, line_dash="dash", line_color="#ffb454")
+    fig.update_layout(title=dict(text=title, font=dict(size=17, color="#edf7ff")),
+                      xaxis_title="仿真时间（h）", yaxis_title=y_title)
+    return dark_chart(fig, height)
+
+def zone_heatmap(df):
+    n = len(df)
+    take = np.linspace(0, n-1, min(n,360)).astype(int)
+    x = df.time_h.to_numpy()[take]
+    z = np.vstack([df[f"zone_{i}_C"].to_numpy()[take] for i in range(1,9)])
+    fig = go.Figure(go.Heatmap(
+        x=x, y=[f"热区{i}" for i in range(1,9)], z=z,
+        colorscale=[[0,"#164a70"],[0.45,"#1b9a9b"],[0.72,"#e1a44b"],[1,"#e85d5d"]],
+        colorbar=dict(title=dict(text="温度（℃）",font=dict(color="#c7d9e8")),
+                      tickfont=dict(color="#c7d9e8")),
+        hovertemplate="时间：%{x:.2f} h<br>%{y}<br>温度：%{z:.2f} ℃<extra></extra>"
+    ))
+    fig.update_layout(title=dict(text="八个等效热区温度分布随时间变化",
+                                 font=dict(size=17,color="#edf7ff")),
+                      xaxis_title="仿真时间（h）",yaxis_title="等效热区")
+    return dark_chart(fig,360,False)
+
+@st.cache_data(show_spinner=False)
+def calculate(settings, version="v17_dual_state_predictive_mpc"):
+    return run_all(settings, dt=300)
 
 st.markdown("""
 <div class="hero">
   <div class="hero-tag">WT-CPCM · DUAL-STATE FORECAST · MODEL PREDICTIVE CONTROL</div>
   <h1>🔋 储能电池舱双状态预测与智能协同调控平台</h1>
-  <p>电池温度趋势预测 · PCM储热/相变状态预测 · 风机—风阀—空调滚动协同优化</p>
+  <p>电池温度预测 · PCM储热状态预测 · 风机—风阀—空调协同优化</p>
 </div>
 """, unsafe_allow_html=True)
 
-# 三组独立大参数卡片：运行工况、设备配置、运行目标，均位于主内容区。
-st.markdown('<div class="section-head">01 / 仿真工况与控制参数</div>',unsafe_allow_html=True)
-p1,p2,p3=st.columns(3,gap="large")
-with p1:
-    st.markdown('<div class="panel"><div class="panel-title">运行工况 / OPERATING CONDITION</div>',unsafe_allow_html=True)
-    ambient=st.slider("环境温度（℃）",15,45,30,1,key="ambient")
-    initial=st.slider("电池初始温度（℃）",15,45,30,1,key="initial")
-    rate=st.slider("等效热负荷倍率",0.2,2.0,1.0,0.05,key="rate")
-    duration=st.slider("仿真运行时长（h）",1,48,48,1,key="duration")
-    profile=st.selectbox("电池负荷时序",["完整充放电循环","恒定放电","间歇运行"],key="profile")
-    st.markdown('</div>',unsafe_allow_html=True)
-with p2:
-    st.markdown('<div class="panel"><div class="panel-title">设备配置 / EQUIPMENT CONFIGURATION</div>',unsafe_allow_html=True)
-    fan_type=st.selectbox("舱级风机",list(FAN_DB.keys()),key="fan_type")
-    fans=st.number_input("风机数量",1,16,4,1,key="fans")
-    ac_type=st.selectbox("空调机组",list(AC_DB.keys()),key="ac_type")
-    fixed_speed=st.slider("固定送风组风机转速比例",0.2,1.0,0.70,0.05,key="fixed_speed")
-    fixed_valve=st.slider("固定送风组风阀开度（%）",20,100,75,5,key="fixed_valve")/100
-    fixed_ac_fraction=st.slider("固定送风组空调负荷比例",0.1,1.0,0.55,0.05,key="fixed_ac")
-    st.markdown('</div>',unsafe_allow_html=True)
-with p3:
-    st.markdown('<div class="panel"><div class="panel-title">运行目标 / CONTROL OBJECTIVES</div>',unsafe_allow_html=True)
-    target_t=st.slider("电池最高温度控制目标（℃）",32,45,38,1,key="target_t")
-    target_spread=st.slider("最大温差控制目标（℃）",1.0,5.0,3.0,0.1,key="target_spread")
-    st.markdown('<div class="small-note">MPC每5 min滚动更新，联合考虑最高温度、平均温度、分区温差与设备能耗；设备参数和热负荷仍需结合实物/实验进一步标定。</div>',unsafe_allow_html=True)
-    st.markdown('</div>',unsafe_allow_html=True)
+st.markdown('<div class="section-head">01 / 仿真工况与控制参数</div>', unsafe_allow_html=True)
+p1,p2,p3 = st.columns(3,gap="large")
 
-settings=Settings(
-    ambient=float(ambient),initial=float(initial),rate=float(rate),duration_h=int(duration),
-    profile=profile,fans=int(fans),fan_type=fan_type,ac_type=ac_type,
-    fixed_speed=float(fixed_speed),fixed_valve=float(fixed_valve),
-    fixed_ac_fraction=float(fixed_ac_fraction),target_t=float(target_t),
-    target_spread=float(target_spread),
+with p1:
+    with st.container(border=True):
+        st.markdown('<div class="panel-title">运行工况 / OPERATING CONDITION</div>',unsafe_allow_html=True)
+        ambient = st.slider("环境温度（℃）",15,45,30,1,key="ambient")
+        initial = st.slider("电池初始温度（℃）",15,45,30,1,key="initial")
+        rate = st.slider("等效热负荷倍率",0.50,1.80,1.15,0.05,key="rate")
+        duration = st.slider("仿真运行时长（h）",1,48,48,1,key="duration")
+        profile = st.selectbox("电池负荷时序",["完整充放电循环","恒定放电","间歇运行"],key="profile")
+
+with p2:
+    with st.container(border=True):
+        st.markdown('<div class="panel-title">设备配置 / EQUIPMENT CONFIGURATION</div>',unsafe_allow_html=True)
+        fan_type = st.selectbox("舱级风机",list(FAN_DB.keys()),key="fan_type")
+        fans = st.number_input("风机数量",1,16,4,1,key="fans")
+        ac_type = st.selectbox("空调机组",list(AC_DB.keys()),key="ac_type")
+        fixed_speed = st.slider("定速送风风机转速比例",0.20,1.00,0.95,0.05,key="fixed_speed")
+        fixed_valve_pct = st.slider("定速送风风阀开度（%）",20,100,75,5,key="fixed_valve")
+        fixed_ac_pct = st.slider("定速送风空调负荷比例（%）",5,100,11,1,key="fixed_ac")
+
+with p3:
+    with st.container(border=True):
+        st.markdown('<div class="panel-title">运行目标 / CONTROL OBJECTIVES</div>',unsafe_allow_html=True)
+        target_t = st.slider("电池最高温度目标（℃）",32,45,38,1,key="target_t")
+        target_spread = st.slider("八区温差目标（℃）",1.0,5.0,3.0,0.1,key="target_spread")
+        prediction_minutes = st.slider("MPC预测时域（min）",10,60,20,5,key="prediction_minutes")
+        st.markdown('<div class="strategy-text">控制器每5 min滚动更新；预测未来电池温度与PCM焓/液相状态，联合优化风机转速、风阀开度和空调负荷。</div>',unsafe_allow_html=True)
+
+settings = Settings(
+    ambient=float(ambient), initial=float(initial), rate=float(rate),
+    duration_h=int(duration), profile=profile,
+    fans=int(fans), fan_type=fan_type, ac_type=ac_type,
+    fixed_speed=float(fixed_speed), fixed_valve=float(fixed_valve_pct/100),
+    fixed_ac_fraction=float(fixed_ac_pct/100),
+    target_t=float(target_t), target_spread=float(target_spread),
+    prediction_minutes=int(prediction_minutes),
 )
 
-@st.cache_data(show_spinner=False)
-def calculate(settings,controller_version="MPC_v15_joint_mean_max_spread_energy_optimization"):
-    return run_all(settings,dt=300)
-
 with st.spinner("正在运行三组同工况仿真与双状态预测……"):
-    results=calculate(settings)
-summaries={name:summarize(df,settings) for name,df in results.items()}
-mpc=summaries["双预测MPC"]
-mpc_df=results["双预测MPC"]
-last=mpc_df.iloc[-1]
-best_baseline_energy=min(summaries["固定送风"]["系统总能耗（kWh）"],summaries["固定阈值"]["系统总能耗（kWh）"])
-energy_saving=(best_baseline_energy-mpc["系统总能耗（kWh）"])/max(1e-9,best_baseline_energy)*100
+    results = calculate(settings)
 
-# 页面分区：第一页为展示首页；第二页完整保留原三组评价。
-home,compare=st.tabs(["01  双状态预测与智能调控首页","02  同工况三组对照评价"])
+summaries = {name:summarize(results[name],settings) for name in GROUPS}
+mpc = summaries["双状态预测协调调控组"]
+mpc_df = results["双状态预测协调调控组"]
+last = mpc_df.iloc[-1]
+fixed = summaries["定速送风"]
+threshold = summaries["温度阈值控制"]
+
+saving_fixed = (fixed["系统总能耗（kWh）"]-mpc["系统总能耗（kWh）"])/max(1e-9,fixed["系统总能耗（kWh）"])*100
+saving_threshold = (threshold["系统总能耗（kWh）"]-mpc["系统总能耗（kWh）"])/max(1e-9,threshold["系统总能耗（kWh）"])*100
+mpc_pass = (mpc["电池最高温度（℃）"] <= target_t and
+            mpc["八区最大温差（℃）"] <= target_spread)
+
+home,compare,cad192 = st.tabs(["01  双状态预测与智能调控首页","02  三组同工况性能对比","03  目标CAD模型与闭环MPC"])
+
 with home:
     st.markdown('<div class="section-head">02 / 双状态预测核心指标</div>',unsafe_allow_html=True)
-    st.markdown('<span class="status-pill">● 模型运行完成　/　5 min滚动步长</span>',unsafe_allow_html=True)
-    k1,k2,k3,k4,k5,k6=st.columns(6,gap="small")
-    with k1: metric_card("预测最高温度",f'{mpc["电池最高温度（℃）"]:.2f} ℃',f'目标 ≤ {target_t:.1f} ℃')
-    with k2: metric_card("预测平均温度",f'{mpc["平均电池温度（℃）"]:.2f} ℃',"全时域平均值")
-    with k3: metric_card("预测最大温差",f'{mpc["最大温差（℃）"]:.2f} ℃',f'目标 ≤ {target_spread:.1f} ℃',mpc["最大温差（℃）"]>target_spread)
-    with k4: metric_card("PCM末端液相率",f'{mpc["PCM末端液相率（%）"]:.1f} %',"相变进程")
-    with k5: metric_card("PCM剩余储热能力",f'{mpc["PCM剩余储热能力（MJ）"]:.2f} MJ',"剩余潜热缓冲")
-    with k6: metric_card("系统总能耗",f'{mpc["系统总能耗（kWh）"]:.2f} kWh',f'相对较低能耗基线 {energy_saving:+.1f}%')
+    if mpc_pass:
+        st.markdown('<span class="status-pill">● 当前工况达到温度与温差设定目标</span>',unsafe_allow_html=True)
+    else:
+        st.warning("当前工况未同时达到最高温度和八区温差目标，请查看控制响应与设备能力。")
+
+    k1,k2,k3,k4,k5,k6 = st.columns(6,gap="small")
+    with k1:
+        metric_card("预测最高温度",f'{mpc["电池最高温度（℃）"]:.2f} ℃',f'目标 ≤ {target_t:.1f} ℃',"good" if mpc["电池最高温度（℃）"]<=target_t else "warn")
+    with k2:
+        metric_card("预测平均温度",f'{mpc["平均电池温度（℃）"]:.2f} ℃',"全时域平均值")
+    with k3:
+        metric_card("八区最大温差",f'{mpc["八区最大温差（℃）"]:.2f} ℃',f'目标 ≤ {target_spread:.1f} ℃',"good" if mpc["八区最大温差（℃）"]<=target_spread else "warn")
+    with k4:
+        metric_card("PCM末端液相率",f'{mpc["PCM末端液相率（%）"]:.1f} %',"相变进程")
+    with k5:
+        metric_card("PCM剩余储热能力",f'{mpc["PCM剩余储热能力（MJ）"]:.2f} MJ',"剩余潜热")
+    with k6:
+        metric_card("系统总能耗",f'{mpc["系统总能耗（kWh）"]:.2f} kWh',f'较定速送风降低 {saving_fixed:.1f}%',"good" if saving_fixed>0 else "warn")
 
     st.markdown('<div class="section-head">03 / 电池温度预测与分布趋势</div>',unsafe_allow_html=True)
-    a,b=st.columns([1.55,1],gap="large")
+    a,b = st.columns([1.35,1],gap="large")
     with a:
-        st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
-        st.plotly_chart(trend_chart(mpc_df,"Tmax_C","电池舱最高温度趋势","温度（℃）","#ff9b63",target_t),use_container_width=True,theme=None)
-        st.markdown('</div>',unsafe_allow_html=True)
+        st.plotly_chart(trend_chart(mpc_df,"Tmax_C","电池最高温度预测趋势","温度（℃）","#ff9b63",target_t),use_container_width=True,theme=None)
     with b:
-        st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
-        st.plotly_chart(trend_chart(mpc_df,"Tmean_C","电池舱平均温度趋势","温度（℃）","#4fb8ff"),use_container_width=True,theme=None)
-        st.markdown('</div>',unsafe_allow_html=True)
-    st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
-    band=go.Figure()
-    band.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.Tmax_C,mode="lines",name="最高温度",line=dict(color="#ff9b63",width=2.5)))
-    band.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.Tmean_C,mode="lines",name="平均温度",line=dict(color="#4fb8ff",width=2.5)))
-    band.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.Tmin_C,mode="lines",name="最低温度",line=dict(color="#56d6b0",width=2.5),fill="tonexty",fillcolor="rgba(79,184,255,.08)"))
-    band.update_layout(title=dict(text="温度分布范围变化（最高 / 平均 / 最低温度包络）",font=dict(size=17,color="#edf7ff")),
+        st.plotly_chart(trend_chart(mpc_df,"Tmean_C","电池平均温度预测趋势","温度（℃）","#4fb8ff"),use_container_width=True,theme=None)
+
+    band = go.Figure()
+    band.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.Tmax_C,mode="lines",name="最高温度",
+                              line=dict(color="#ff9b63",width=2.5)))
+    band.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.Tmean_C,mode="lines",name="平均温度",
+                              line=dict(color="#4fb8ff",width=2.5)))
+    band.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.Tmin_C,mode="lines",name="最低温度",
+                              line=dict(color="#56d6b0",width=2.5),fill="tonexty",
+                              fillcolor="rgba(79,184,255,.08)"))
+    band.update_layout(title=dict(text="电池温度分布包络（最高 / 平均 / 最低）",
+                                  font=dict(size=17,color="#edf7ff")),
                        xaxis_title="仿真时间（h）",yaxis_title="温度（℃）")
-    st.plotly_chart(dark_chart(band,340),use_container_width=True,theme=None)
-    st.markdown('</div>',unsafe_allow_html=True)
-    st.caption("温度分布以八个等效区域的最高、平均和最低温度包络表示；当前引擎不输出各区域独立空间坐标场，因此不将其伪装成舱体空间热力云图。")
+    st.plotly_chart(dark_chart(band,330),use_container_width=True,theme=None)
+    st.plotly_chart(zone_heatmap(mpc_df),use_container_width=True,theme=None)
+    st.caption("八区热图来自模型内部八个等效热区状态，不代表CFD空间网格云图或实测温度场。")
 
     st.markdown('<div class="section-head">04 / PCM储热状态与相变趋势</div>',unsafe_allow_html=True)
-    c,d,e=st.columns(3,gap="large")
+    c,d,e = st.columns(3,gap="large")
     with c:
-        st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
         st.plotly_chart(trend_chart(mpc_df,"PCM_T_C","PCM等效温度","温度（℃）","#b18cff"),use_container_width=True,theme=None)
-        st.markdown('</div>',unsafe_allow_html=True)
     with d:
-        st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
         st.plotly_chart(trend_chart(mpc_df,"PCM_liquid","PCM液相率 / 相变进程","液相率（0–1）","#ffbf69"),use_container_width=True,theme=None)
-        st.markdown('</div>',unsafe_allow_html=True)
     with e:
-        st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
         st.plotly_chart(trend_chart(mpc_df,"PCM_remaining_MJ","PCM剩余储热能力","剩余潜热（MJ）","#42d9c2"),use_container_width=True,theme=None)
-        st.markdown('</div>',unsafe_allow_html=True)
 
-    st.markdown('<div class="section-head">05 / MPC实时控制决策与设备响应</div>',unsafe_allow_html=True)
-    q1,q2,q3,q4=st.columns(4,gap="small")
-    with q1: metric_card("风机转速指令",f'{last["fan_speed"]*100:.1f} %',f'风机累计能耗 {last["fan_energy_kWh"]:.2f} kWh')
-    with q2: metric_card("空调负荷指令",f'{last["ac_fraction"]*100:.1f} %',f'空调累计能耗 {last["ac_energy_kWh"]:.2f} kWh')
-    with q3: metric_card("风阀开度指令",f'{last["valve_pct"]:.1f} %',"按热区状态调节")
-    with q4: metric_card("末端风量",f'{last["airflow_m3h"]:.0f} m³/h',f'风机运行 {last["fan_runtime_h"]:.2f} h')
-    u1,u2=st.columns(2,gap="large")
+    st.markdown('<div class="section-head">05 / MPC控制决策与设备响应</div>',unsafe_allow_html=True)
+    q1,q2,q3,q4 = st.columns(4,gap="small")
+    with q1:
+        metric_card("风机转速指令",f'{last["fan_speed"]*100:.1f} %',f'风机累计用电 {last["fan_energy_kWh"]:.2f} kWh')
+    with q2:
+        metric_card("空调负荷指令",f'{last["ac_fraction"]*100:.1f} %',f'空调累计用电 {last["ac_energy_kWh"]:.2f} kWh')
+    with q3:
+        metric_card("风阀开度指令",f'{last["valve_pct"]:.1f} %',f'风阀及辅助用电 {last["valve_energy_kWh"]+last["aux_energy_kWh"]:.2f} kWh')
+    with q4:
+        metric_card("末端总风量",f'{last["airflow_m3h"]:.0f} m³/h',f'风机累计运行 {last["fan_runtime_h"]:.2f} h')
+
+    u1,u2 = st.columns(2,gap="large")
     with u1:
-        st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
         st.plotly_chart(trend_chart(mpc_df,"fan_speed","风机转速调节轨迹","转速比例（0–1）","#4fb8ff"),use_container_width=True,theme=None)
-        st.markdown('</div>',unsafe_allow_html=True)
     with u2:
-        st.markdown('<div class="chart-panel">',unsafe_allow_html=True)
-        fig=go.Figure()
-        fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.ac_fraction,mode="lines",name="空调负荷",line=dict(color="#ff9b63",width=2.8),fill="tozeroy",fillcolor="rgba(255,155,99,.08)"))
-        fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.valve_pct/100,mode="lines",name="风阀开度",line=dict(color="#b18cff",width=2.5)))
-        fig.update_layout(title=dict(text="空调负荷与风阀开度协同指令",font=dict(size=17,color="#edf7ff")),xaxis_title="仿真时间（h）",yaxis_title="控制比例（0–1）")
+        fig = go.Figure()
+        fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.ac_fraction,mode="lines",name="空调负荷",
+                                 line=dict(color="#ff9b63",width=2.8),fill="tozeroy",
+                                 fillcolor="rgba(255,155,99,.08)"))
+        fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.valve_pct/100,mode="lines",name="风阀开度",
+                                 line=dict(color="#b18cff",width=2.5)))
+        fig.update_layout(title=dict(text="空调负荷与风阀开度协同指令",
+                                     font=dict(size=17,color="#edf7ff")),
+                          xaxis_title="仿真时间（h）",yaxis_title="控制比例（0–1）")
         st.plotly_chart(dark_chart(fig,330),use_container_width=True,theme=None)
-        st.markdown('</div>',unsafe_allow_html=True)
-    st.markdown('<div class="small-note">说明：图表为当前热网络降阶模型在所选工况下的全时域仿真预测轨迹；MPC控制量由引擎滚动优化产生。预测结果属于模型计算，不是实测或CFD验证结果。</div>',unsafe_allow_html=True)
+
+    with st.expander("查看三种控制策略说明"):
+        st.markdown("""
+        - **定速送风：** 风机按固定转速运行，风阀保持固定开度；空调采用固定负荷与温度回差启停，不使用未来预测。
+        - **温度阈值控制：** 根据当前最高温度分档调整风机和空调，风阀保持预设开度；不预测未来温度和PCM状态。
+        - **双状态预测协调调控组：** 每5 min滚动评估候选风机转速、风阀开度和空调负荷；预测时域内同步推进八区温度与PCM焓/液相率状态，并对热点区域动态分配冷量。
+        """)
+    st.caption("本页面结果为降阶热网络模型计算值，不是电池实测结果或Fluent CFD验证结果。模型参数仍需通过实验、设备曲线和实物边界条件进一步标定。")
 
 with compare:
-    st.markdown('<div class="section-head">同工况三组对照总览</div>',unsafe_allow_html=True)
-    k1,k2,k3,k4,k5=st.columns(5,gap="small")
-    with k1: metric_card("双预测MPC最高温度",f'{mpc["电池最高温度（℃）"]:.2f} ℃',"三组同工况结果")
-    with k2: metric_card("双预测MPC平均温度",f'{mpc["平均电池温度（℃）"]:.2f} ℃',"三组同工况结果")
-    with k3: metric_card("双预测MPC最大温差",f'{mpc["最大温差（℃）"]:.2f} ℃',f'控制目标 ≤ {target_spread:.1f} ℃')
-    with k4: metric_card("双预测MPC系统总能耗",f'{mpc["系统总能耗（kWh）"]:.2f} kWh',"三组同工况结果")
-    with k5: metric_card("双预测MPC超温累计时间",f'{mpc["超温累计时间（h）"]:.2f} h',f'温度阈值 {target_t:.1f} ℃')
-    order=["固定送风","固定阈值","双预测MPC"]
-    c1,c2,c3=st.columns(3,gap="medium")
+    st.markdown('<div class="section-head">三组同工况性能对比</div>',unsafe_allow_html=True)
+    c1,c2,c3 = st.columns(3,gap="medium")
     with c1:
-        st.markdown('<div class="panel"><div class="panel-title">① 固定送风组</div><p>风机按设定转速运行、风阀保持固定开度；达到模型设定温度阈值后，恒温器按固定负荷调用空调，不进行未来状态预测。</p></div>',unsafe_allow_html=True)
+        st.markdown('<div class="strategy-text"><b>定速送风</b><br>固定风机转速、固定风阀开度；空调按固定负荷及温度回差启停。</div>',unsafe_allow_html=True)
     with c2:
-        st.markdown('<div class="panel"><div class="panel-title">② 固定阈值组</div><p>仅依据当前最高温度和温差分档调节风机、风阀和空调；不使用未来状态预测。</p></div>',unsafe_allow_html=True)
+        st.markdown('<div class="strategy-text"><b>温度阈值控制</b><br>按当前温度分档控制风机和空调；不进行未来状态预测与热点均流。</div>',unsafe_allow_html=True)
     with c3:
-        st.markdown('<div class="panel"><div class="panel-title">③ 双预测 MPC 组</div><p>结合电池温度变化趋势、八区温差、环境温度、负荷倍率和PCM储热状态，在候选风机转速—风阀开度—空调负荷组合中滚动寻优，联合优化温度与能耗。</p></div>',unsafe_allow_html=True)
-    tabs=st.tabs(["① 对照评价","② 温度与温差","③ PCM储热状态","④ 设备控制与能耗","⑤ 设备参数库"])
+        st.markdown('<div class="strategy-text"><b>双状态预测协调调控组</b><br>预测电池温度与PCM储热状态，滚动优化风机、风阀和空调协同指令。</div>',unsafe_allow_html=True)
+
+    d1,d2,d3,d4 = st.columns(4,gap="small")
+    with d1:
+        metric_card("最高温度较定速送风降低",f'{fixed["电池最高温度（℃）"]-mpc["电池最高温度（℃）"]:.2f} ℃',"双状态预测协调调控组对比")
+    with d2:
+        metric_card("平均温度较定速送风降低",f'{fixed["平均电池温度（℃）"]-mpc["平均电池温度（℃）"]:.2f} ℃',"双状态预测协调调控组对比")
+    with d3:
+        metric_card("最大温差较定速送风降低",f'{fixed["八区最大温差（℃）"]-mpc["八区最大温差（℃）"]:.2f} ℃',"双状态预测协调调控组对比")
+    with d4:
+        metric_card("系统总能耗较定速送风降低",f'{saving_fixed:.1f} %',f'较温度阈值控制降低 {saving_threshold:.1f} %')
+
+    st.markdown('<div class="section-head">七项核心评价指标与补充运行指标</div>',unsafe_allow_html=True)
+    metric_rows = [
+        ("电池最高温度（℃）","电池最高温度（℃）"),
+        ("八区最大温差（℃）","八区最大温差（℃）"),
+        ("平均电池温度（℃）","平均电池温度（℃）"),
+        ("超温累计时间（h）","超温累计时间（h）"),
+        ("风机累计能耗（kWh）","风机累计能耗（kWh）"),
+        ("空调累计能耗（kWh）","空调累计能耗（kWh）"),
+        ("系统总能耗（kWh）","系统总能耗（kWh）"),
+        ("八区温差超限累计时间（h）","八区温差超限累计时间（h）"),
+        ("风阀及辅助能耗（kWh）","风阀及辅助能耗（kWh）"),
+        ("风机运行时间（h）","风机运行时间（h）"),
+        ("空调运行时间（h）","空调运行时间（h）"),
+    ]
+    table = pd.DataFrame(
+        {name:[summaries[name][key] for _,key in metric_rows] for name in GROUPS},
+        index=[label for label,_ in metric_rows]
+    )
+    st.dataframe(table,use_container_width=True)
+
+    st.caption("八区最大温差：模型把电池舱简化为8个等效热区；每个时刻计算8个热区温度中的最高值减最低值，再取整个仿真时段的最大值。它反映分区温度均匀性，不是144个电芯之间的单体温差。")
+    tabs = st.tabs(["① 温度与温差","② 累计能耗","③ 设备响应","④ PCM状态","⑤ 设备参数"])
     with tabs[0]:
-        st.subheader("三组评价指标")
-        metric_rows=["电池最高温度（℃）","最大温差（℃）","平均电池温度（℃）","超温累计时间（h）","温差超限累计时间（h）","风机累计能耗（kWh）","空调累计能耗（kWh）","风阀及辅助能耗（kWh）","系统总能耗（kWh）","风机运行时间（h）","空调运行时间（h）"]
-        table=pd.DataFrame({name:summaries[name] for name in order}).T[metric_rows].T
-        st.dataframe(table,use_container_width=True)
-        st.caption("最大温差为各时刻八个等效区域最高温度与最低温度之差的全时段最大值。")
-        fig=go.Figure()
-        for col,label in [("风机累计能耗（kWh）","风机"),("空调累计能耗（kWh）","空调"),("风阀及辅助能耗（kWh）","风阀及辅助")]:
-            fig.add_trace(go.Bar(name=label,x=order,y=[summaries[n][col] for n in order]))
-        fig.update_layout(barmode="stack",title="三组系统总能耗分项",yaxis_title="能耗（kWh）")
-        st.plotly_chart(dark_chart(fig,350),use_container_width=True,theme=None)
+        st.plotly_chart(comparison_chart(results,"Tmax_C","电池最高温度变化","温度（℃）",target_t),use_container_width=True,theme=None)
+        st.plotly_chart(comparison_chart(results,"Tmean_C","电池平均温度变化","温度（℃）"),use_container_width=True,theme=None)
+        st.plotly_chart(comparison_chart(results,"dTmax_C","八区最大温差变化","温差（℃）",target_spread),use_container_width=True,theme=None)
     with tabs[1]:
-        st.plotly_chart(comparison_chart(results,"Tmax_C","电池舱最高温度变化","温度（℃）",target_t),use_container_width=True,theme=None)
-        st.plotly_chart(comparison_chart(results,"Tmean_C","电池舱平均温度变化","温度（℃）"),use_container_width=True,theme=None)
-        st.plotly_chart(comparison_chart(results,"dTmax_C","电池组最大温差变化","最大温差（℃）",target_spread),use_container_width=True,theme=None)
+        st.plotly_chart(comparison_chart(results,"total_energy_kWh","热管理系统累计总能耗","累计能耗（kWh）"),use_container_width=True,theme=None)
+        fig = go.Figure()
+        for col,label in [("fan_energy_kWh","风机"),("ac_energy_kWh","空调"),("valve_energy_kWh","风阀"),("aux_energy_kWh","辅助设备")]:
+            fig.add_trace(go.Bar(name=label,x=GROUPS,y=[results[n][col].iloc[-1] for n in GROUPS]))
+        fig.update_layout(barmode="stack",title="三组系统总能耗构成",yaxis_title="能耗（kWh）")
+        st.plotly_chart(dark_chart(fig,360),use_container_width=True,theme=None)
     with tabs[2]:
+        for col,title,unit in [
+            ("fan_speed","风机转速指令","比例（0–1）"),
+            ("ac_fraction","空调负荷指令","比例（0–1）"),
+            ("valve_pct","电动风阀开度","开度（%）"),
+            ("airflow_m3h","总送风量","风量（m³/h）"),
+        ]:
+            st.plotly_chart(comparison_chart(results,col,title,unit),use_container_width=True,theme=None)
+    with tabs[3]:
         st.plotly_chart(comparison_chart(results,"PCM_T_C","PCM等效温度变化","温度（℃）"),use_container_width=True,theme=None)
         st.plotly_chart(comparison_chart(results,"PCM_liquid","PCM液相率变化","液相率（0–1）"),use_container_width=True,theme=None)
-        st.plotly_chart(comparison_chart(results,"PCM_remaining_MJ","PCM剩余潜热储能变化","剩余储热能力（MJ）"),use_container_width=True,theme=None)
-    with tabs[3]:
-        for col,title,unit in [("fan_speed","风机转速指令","比例（0–1）"),("ac_fraction","空调负荷指令","比例（0–1）"),("valve_pct","电动风阀开度","开度（%）"),("total_energy_kWh","系统累计能耗","累计能耗（kWh）"),("fan_energy_kWh","风机累计能耗","累计能耗（kWh）"),("ac_energy_kWh","空调累计能耗","累计能耗（kWh）")]:
-            st.plotly_chart(comparison_chart(results,col,title,unit),use_container_width=True,theme=None)
+        st.plotly_chart(comparison_chart(results,"PCM_remaining_MJ","PCM剩余储热能力变化","剩余储热（MJ）"),use_container_width=True,theme=None)
     with tabs[4]:
-        st.subheader("风机参数"); st.dataframe(pd.DataFrame(FAN_DB).T,use_container_width=True)
-        st.subheader("空调参数"); st.dataframe(pd.DataFrame(AC_DB).T,use_container_width=True)
-        st.subheader("固定 WT-CPCM 材料参数")
-        st.dataframe(pd.DataFrame([["密度",1100,"kg/m³"],["比热容",1740,"J/(kg·K)"],["导热系数",3.5,"W/(m·K)"],["相变温区","38–43","℃"],["相变潜热",120,"kJ/kg"]],columns=["参数","数值","单位"]),use_container_width=True)
+        st.subheader("风机参数库")
+        st.dataframe(pd.DataFrame(FAN_DB).T,use_container_width=True)
+        st.subheader("空调参数库")
+        st.dataframe(pd.DataFrame(AC_DB).T,use_container_width=True)
+        st.subheader("WT-CPCM材料参数")
+        st.dataframe(pd.DataFrame([
+            ["密度",1100,"kg/m³"],["比热容",1740,"J/(kg·K)"],
+            ["导热系数",3.5,"W/(m·K)"],["相变温区","38–43","℃"],
+            ["相变潜热",120,"kJ/kg"],
+        ],columns=["参数","数值","单位"]),use_container_width=True)
 
     st.divider()
-    left,right=st.columns(2)
+    left,right = st.columns(2)
     with left:
-        st.download_button("下载三组评价指标 CSV",pd.DataFrame(summaries).T.to_csv(index=True).encode("utf-8-sig"),file_name="thermal_management_summary.csv",mime="text/csv",use_container_width=True)
+        st.download_button(
+            "下载三组评价指标 CSV",
+            table.to_csv(encoding="utf-8-sig").encode("utf-8-sig"),
+            file_name="thermal_management_summary_v17.csv",
+            mime="text/csv",use_container_width=True
+        )
     with right:
-        all_df=pd.concat([df.assign(控制组=name) for name,df in results.items()],ignore_index=True)
-        st.download_button("下载全时序仿真数据 CSV",all_df.to_csv(index=False).encode("utf-8-sig"),file_name="thermal_management_timeseries.csv",mime="text/csv",use_container_width=True)
+        all_df = pd.concat([df.assign(控制策略=name) for name,df in results.items()],ignore_index=True)
+        st.download_button(
+            "下载全时序仿真数据 CSV",
+            all_df.to_csv(index=False).encode("utf-8-sig"),
+            file_name="thermal_management_timeseries_v17.csv",
+            mime="text/csv",use_container_width=True
+        )
 
-st.caption("模型版本沿用 v15 thermal_engine.py；本次 v16 仅重构展示层与页面信息架构，未修改热模型、MPC目标函数、设备功率模型及三组对照计算逻辑。")
+
+with cad192:
+    cad_root = Path(__file__).resolve().parent / "models" / "cad192"
+    topology, pcm_model = load_cad_assets(cad_root)
+    st.markdown('<div class="section-head">目标CAD模型 / 192状态预测与闭环协同控制</div>',unsafe_allow_html=True)
+    st.markdown("""
+    <div class="strategy-text">
+    本页直接调用Stage15 v4.7.1目标CAD拓扑，不使用首页8区降阶模型替代。模型状态为144个电芯温度、24个PCM焓和24个PCM历史最高温度，共192个状态。闭环模式通过风机转速、风阀开度、空调负荷标定曲线更新24区空气侧换热和送风温度，再由新状态反馈到下一控制周期。
+    </div>
+    """,unsafe_allow_html=True)
+
+    topology_cols = st.columns(7,gap="small")
+    topo_metrics = [
+        ("电芯温度状态","144"),("PCM焓状态","24"),("PCM历史温度","24"),
+        ("ODE总状态","192"),("电芯—PCM候选边","168"),
+        ("电芯空气隙边","204"),("包间空气隙","5")]
+    for col,(label,value) in zip(topology_cols,topo_metrics):
+        with col:
+            metric_card(label,value,"Stage15 v4.7.1 CAD拓扑")
+
+    st.warning("原始CAD拓扑文件仍将A/B与SG方向标记为待原生SolidWorks核对；参数模板的mapping_status默认为NOT_CONFIRMED_IN_NATIVE_SOLIDWORKS。未完成核对前，正式预测会被拦截。5个29 mm包间隙按空气隙处理，不建立包间固体接触。")
+    st.info("WT-CPCM Stage II/III当前采用最高温度历史窗口代理，而非已辨识的反应动力学。默认未授权。只有完成材料动力学验证或明确接受该代理用于探索性计算后，才可在下方勾选授权。")
+
+    run_tab, evidence_tab, topology_tab = st.tabs(["模型运行与结果","证据台账审查","CAD拓扑与输入模板"])
+    with run_tab:
+        mode = st.radio("计算模式",["192状态开环预测","192状态闭环MPC"],horizontal=True,key="v20_mode")
+        st.markdown('<div class="section-head">A / 输入文件</div>',unsafe_allow_html=True)
+        c1,c2,c3 = st.columns(3,gap="medium")
+        with c1:
+            param_file = st.file_uploader("192状态参数 JSON",type=["json"],key="v20_param")
+        with c2:
+            heat_file = st.file_uploader("144芯逐芯净热源 CSV",type=["csv"],key="v20_heat")
+        with c3:
+            air_file = st.file_uploader("空气边界 CSV",type=["csv"],key="v20_air")
+        c4,c5 = st.columns(2,gap="medium")
+        with c4:
+            if mode == "192状态开环预测":
+                gair_file = st.file_uploader("24区PCM—空气无量纲倍率 CSV（1.0=参数基准）",type=["csv"],key="v20_gair_open")
+                actuator_file = None
+            else:
+                gair_file = st.file_uploader("24区PCM—空气无量纲倍率 CSV（1.0=参数基准）",type=["csv"],key="v20_gair_scale")
+        with c5:
+            if mode == "192状态闭环MPC":
+                actuator_file = st.file_uploader("风机/风阀/空调标定映射 JSON",type=["json"],key="v20_actuator")
+            else:
+                actuator_file = None
+                st.markdown("**开环模式**：风机状态与空气侧换热导由输入时序给定，不搜索控制动作。")
+
+        st.markdown('<div class="section-head">B / 计算设置</div>',unsafe_allow_html=True)
+        c6,c7,c8,c9 = st.columns(4,gap="small")
+        with c6:
+            initial_192 = st.number_input("初始电芯/PCM温度（℃）",min_value=5.0,max_value=65.0,value=30.0,step=0.5,key="v20_initial")
+        with c7:
+            target_192_t = st.number_input("最高温度目标（℃）",min_value=20.0,max_value=65.0,value=38.0,step=0.5,key="v20_target_t")
+        with c8:
+            target_192_dt = st.number_input("最大温差目标（℃）",min_value=0.5,max_value=15.0,value=3.0,step=0.5,key="v20_target_dt")
+        with c9:
+            interval_192 = st.selectbox("MPC控制周期",[300,600,900,1800,3600],index=3,format_func=lambda x:f"{x//60} min",key="v20_interval")
+        c10,c11,c12 = st.columns(3,gap="small")
+        with c10:
+            horizon_192 = st.selectbox("MPC预测时域",[1800,3600,7200,14400],index=1,format_func=lambda x:f"{x//60} min",key="v20_horizon")
+        with c11:
+            levels_192 = st.selectbox("每类设备候选档位",[2,3],index=0,key="v20_levels")
+        with c12:
+            proxy_approval = st.checkbox("我已知悉并允许Stage II/III温度窗口代理用于探索性计算",value=False,key="v20_proxy_approval")
+        st.caption("开环模式只运行192状态热网络；闭环MPC模式每个控制周期对风机、风阀、空调候选组合进行滚动预测，按温度、温差和设备能耗目标选取动作。候选档位越多、控制周期越短，计算时间越长。")
+
+        required_uploads = [param_file,heat_file,air_file,gair_file]
+        if mode == "192状态闭环MPC":
+            required_uploads.append(actuator_file)
+        ready = all(x is not None for x in required_uploads)
+        if not ready:
+            st.caption("上传当前模式所需文件后，计算按钮将启用。所有输入CSV都必须包含dataset_id、source_type和target_model_id来源追溯列。")
+        input_signature = None
+        if ready:
+            digest = hashlib.sha256()
+            for uploaded in required_uploads:
+                digest.update(uploaded.getvalue())
+            digest.update(str((mode,initial_192,target_192_t,target_192_dt,interval_192,horizon_192,levels_192,proxy_approval)).encode("utf-8"))
+            input_signature = digest.hexdigest()
+            if st.session_state.get("v20_input_signature") != input_signature:
+                st.session_state.pop("v20_result_192",None)
+                st.session_state.pop("v20_summary_192",None)
+                st.session_state.pop("v20_mode_192",None)
+                st.session_state["v20_input_signature"] = input_signature
+        run_button = st.button("运行目标CAD模型",type="primary",disabled=not ready,key="v20_run")
+        if run_button:
+            try:
+                params = json.loads(param_file.getvalue().decode("utf-8-sig"))
+                heat_df = pd.read_csv(heat_file)
+                air_df = pd.read_csv(air_file)
+                gair_df = pd.read_csv(gair_file)
+                if mode == "192状态开环预测":
+                    with st.spinner("正在运行144芯—24区PCM的192状态BDF预测……"):
+                        result_192 = run_open_loop(
+                            cad_root,params,heat_df,air_df,gair_df,T0=float(initial_192),
+                            allow_stage2_stage3_proxy=bool(proxy_approval))
+                    summary_192 = summarize_192(result_192,float(target_192_t),float(target_192_dt))
+                else:
+                    actuator = json.loads(actuator_file.getvalue().decode("utf-8-sig"))
+                    with st.spinner("正在运行192状态BDF预测与滚动MPC候选动作搜索，请稍候……"):
+                        result_192 = run_closed_loop_mpc(
+                            cad_root,params,heat_df,air_df,gair_df,actuator,
+                            T0=float(initial_192),target_temp_C=float(target_192_t),
+                            target_spread_C=float(target_192_dt),control_interval_s=int(interval_192),
+                            prediction_horizon_s=int(horizon_192),max_fan_levels=int(levels_192),
+                            max_valve_levels=int(levels_192),max_ac_levels=int(levels_192),
+                            allow_stage2_stage3_proxy=bool(proxy_approval))
+                    summary_192 = summarize_192(result_192,float(target_192_t),float(target_192_dt))
+                st.session_state["v20_result_192"] = result_192
+                st.session_state["v20_summary_192"] = summary_192
+                st.session_state["v20_mode_192"] = mode
+                st.session_state["v20_input_signature"] = input_signature
+                st.success("目标CAD模型计算完成。以下指标来自本次上传数据与本次模型计算。")
+            except Exception as exc:
+                st.error(f"计算未完成：{exc}")
+                st.caption("请检查参数来源、原生SolidWorks方向映射、输入数据时间轴、24区换热数据和执行器标定曲线。")
+
+        if ("v20_result_192" in st.session_state and
+                st.session_state.get("v20_mode_192") == mode and
+                st.session_state.get("v20_input_signature") == input_signature):
+            result_192 = st.session_state["v20_result_192"]
+            summary_192 = st.session_state["v20_summary_192"]
+            st.markdown('<div class="section-head">C / 本次计算结果</div>',unsafe_allow_html=True)
+            m1,m2,m3,m4 = st.columns(4,gap="small")
+            with m1: metric_card("最高电芯温度",f'{summary_192["最高电芯温度_C"]:.2f} ℃',"144芯时序最大值")
+            with m2: metric_card("最大芯间温差",f'{summary_192["最大芯间温差_C"]:.2f} ℃',"全时域最大值")
+            with m3: metric_card("时间加权平均温度",f'{summary_192["时间加权平均电芯温度_C"]:.2f} ℃',"按时间积分平均")
+            with m4:
+                if "系统总能耗_kWh" in summary_192:
+                    metric_card("系统总能耗",f'{summary_192["系统总能耗_kWh"]:.3f} kWh',"风机+空调+风阀+辅助")
+                else:
+                    metric_card("模型状态数","192","开环预测未计算设备能耗")
+            st.json(summary_192)
+
+            temp_fig = go.Figure()
+            for col,label,color,width in [
+                ("Tmax_C","最高电芯温度","#ff9b63",2.8),
+                ("Tmean_C","平均电芯温度","#4fb8ff",2.5),
+                ("Tmin_C","最低电芯温度","#56d6b0",2.2)]:
+                temp_fig.add_trace(go.Scatter(x=result_192.time_h,y=result_192[col],name=label,line=dict(color=color,width=width)))
+            temp_fig.add_hline(y=float(target_192_t),line_dash="dash",line_color="#ffb454",annotation_text="温度目标")
+            temp_fig.update_layout(title="144芯温度包络",xaxis_title="时间（h）",yaxis_title="温度（℃）")
+            st.plotly_chart(dark_chart(temp_fig,350),use_container_width=True,theme=None)
+
+            spread_fig = go.Figure()
+            spread_fig.add_trace(go.Scatter(x=result_192.time_h,y=result_192.dTmax_C,name="144芯最大温差",line=dict(color="#55d6b0",width=2.8),fill="tozeroy"))
+            spread_fig.add_hline(y=float(target_192_dt),line_dash="dash",line_color="#ffb454",annotation_text="温差目标")
+            spread_fig.update_layout(title="144芯最大温差趋势",xaxis_title="时间（h）",yaxis_title="温差（℃）")
+            st.plotly_chart(dark_chart(spread_fig,300),use_container_width=True,theme=None)
+
+            cell_cols = [c for c in result_192.columns if c.startswith("T_") and c.endswith("_C")]
+            if cell_cols:
+                cell_heat = go.Figure(go.Heatmap(
+                    x=result_192.time_h,y=cell_cols,z=result_192[cell_cols].to_numpy().T,
+                    colorscale=[[0,"#164a70"],[0.45,"#1b9a9b"],[0.72,"#e1a44b"],[1,"#e85d5d"]],
+                    colorbar=dict(title="温度（℃）")))
+                cell_heat.update_layout(title="144个电芯温度分布时序图",xaxis_title="时间（h）",yaxis_title="Cell_ID")
+                st.plotly_chart(dark_chart(cell_heat,520,False),use_container_width=True,theme=None)
+
+            pcm_cols = [c for c in result_192.columns if c.startswith("TP_PCM_") and c.endswith("_C")]
+            if pcm_cols:
+                pcm_heat = go.Figure(go.Heatmap(
+                    x=result_192.time_h,y=pcm_cols,z=result_192[pcm_cols].to_numpy().T,
+                    colorscale="Viridis",colorbar=dict(title="温度（℃）")))
+                pcm_heat.update_layout(title="24个PCM区域温度分布",xaxis_title="时间（h）",yaxis_title="PCM区域")
+                st.plotly_chart(dark_chart(pcm_heat,380,False),use_container_width=True,theme=None)
+
+            if "total_energy_kWh" in result_192:
+                st.markdown('<div class="section-head">D / 风机—风阀—空调闭环决策</div>',unsafe_allow_html=True)
+                action_fig = go.Figure()
+                action_fig.add_trace(go.Scatter(x=result_192.time_h,y=result_192.fan_rpm,name="风机转速（rpm）"))
+                action_fig.add_trace(go.Scatter(x=result_192.time_h,y=result_192.valve_pct,name="风阀开度（%）"))
+                action_fig.add_trace(go.Scatter(x=result_192.time_h,y=result_192.ac_load_pct,name="空调负荷（%）"))
+                action_fig.update_layout(title="MPC设备控制指令",xaxis_title="时间（h）",yaxis_title="控制指令")
+                st.plotly_chart(dark_chart(action_fig,330),use_container_width=True,theme=None)
+                energy_fig = go.Figure()
+                for col,label in [("fan_energy_kWh","风机"),("ac_energy_kWh","空调"),("valve_energy_kWh","风阀"),("aux_energy_kWh","辅助")]:
+                    energy_fig.add_trace(go.Scatter(x=result_192.time_h,y=result_192[col],name=label,stackgroup="energy"))
+                energy_fig.update_layout(title="系统累计能耗构成",xaxis_title="时间（h）",yaxis_title="累计能耗（kWh）")
+                st.plotly_chart(dark_chart(energy_fig,330),use_container_width=True,theme=None)
+
+            st.dataframe(result_192[[c for c in ["time_h","Tmax_C","Tmean_C","Tmin_C","dTmax_C","PCM_Tmean_C","fan_rpm","valve_pct","ac_load_pct","total_energy_kWh"] if c in result_192.columns]].tail(40),use_container_width=True,hide_index=True)
+            st.download_button("下载192状态完整时序 CSV",result_192.to_csv(index=False).encode("utf-8-sig"),
+                               file_name="v20_192状态模型完整时序.csv",mime="text/csv")
+            st.download_button("下载本次评价指标 JSON",json.dumps(summary_192,ensure_ascii=False,indent=2).encode("utf-8"),
+                               file_name="v20_192状态模型评价指标.json",mime="application/json")
+
+    with evidence_tab:
+        st.markdown('<div class="section-head">目标模型证据台账审查</div>',unsafe_allow_html=True)
+        st.write("审查11类证据组的目标对象、来源文件、证据ID、审核状态、材料代理授权和独立验证数据状态。来源字段完整不等于物理参数辨识完成，也不等于模型精度验收通过。")
+        manifest_file = st.file_uploader("上传目标模型证据台账 JSON",type=["json"],key="v20_manifest")
+        if st.button("审查证据台账",disabled=manifest_file is None,key="v20_audit"):
+            try:
+                manifest = json.loads(manifest_file.getvalue().decode("utf-8-sig"))
+                audit = audit_manifest(manifest)
+                if audit["status"] == "BLOCKED":
+                    st.error("证据台账未通过完整性门禁")
+                else:
+                    st.success("证据台账完整性检查通过，仍需人工核对原始文件")
+                st.json(audit)
+            except Exception as exc:
+                st.error(f"证据审查失败：{exc}")
+        st.download_button("下载证据台账模板 JSON",
+                           (Path(__file__).parent/"templates"/"evidence_manifest_template.json").read_bytes(),
+                           file_name="evidence_manifest_template.json",mime="application/json")
+
+    with topology_tab:
+        st.markdown('<div class="section-head">Stage15 v4.7.1最终CAD拓扑</div>',unsafe_allow_html=True)
+        st.markdown("- 144个电芯温度节点；24个侧面PCM焓节点；24个PCM历史最高温度状态。\n- 168条电芯—PCM直接接触候选边。\n- 204条电芯间7 mm空气隙候选边。\n- 5个29 mm包间空气隙，不建立包间固体接触。\n- 不建立独立包壳节点，不增加顶部/底部共享PCM板。")
+        st.caption("204条电芯间连接在原始拓扑中仍是空气隙候选边，是否为有效导热路径及其等效热导需有来源支持。拓扑候选数量不代表导热参数已辨识。")
+        st.dataframe(topology["regions"],use_container_width=True,hide_index=True)
+        st.dataframe(topology["inter_pack_gaps"],use_container_width=True,hide_index=True)
+        dcols = st.columns(3)
+        for col,filename,label in [
+            (dcols[0],"parameters_192state_template.json","参数模板"),
+            (dcols[1],"actuator_calibration_template.json","执行器标定模板"),
+            (dcols[2],"cell_heat_template.csv","144芯热源模板")]:
+            with col:
+                st.download_button(f"下载{label}",(Path(__file__).parent/"templates"/filename).read_bytes(),
+                                   file_name=filename,mime="application/json" if filename.endswith("json") else "text/csv")
+        dcols2=st.columns(3)
+        for col,filename,label in [
+            (dcols2[0],"air_boundary_template.csv","空气边界模板"),
+            (dcols2[1],"pcm_air_G_physical_template.csv","开环24区实际换热导模板"),
+            (dcols2[2],"pcm_air_G_scale_template.csv","闭环24区换热倍率模板")]:
+            with col:
+                st.download_button(f"下载{label}",(Path(__file__).parent/"templates"/filename).read_bytes(),
+                                   file_name=filename,mime="text/csv")
+
+st.caption("平台版本：v20。首页和三组对照保留v17降阶模型；新增Stage15 v4.7.1目标CAD 192状态开环预测、风机/风阀/空调滚动闭环MPC、证据台账审查和时序导出。两类模型的结果分别展示，不互相替代。")
+

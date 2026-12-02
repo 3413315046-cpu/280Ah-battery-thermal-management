@@ -1,7 +1,8 @@
-"""
-280Ah储能电池舱热管理仿真引擎 v13
-三组同工况分区等效热模型。结果为模型仿真，不是实测或CFD验证数据。
-PCM采用焓法跟踪显热与潜热，液相率和剩余潜热储能由同一状态量计算。
+"""280Ah储能电池舱热管理仿真引擎 v17。
+
+三组同工况、八个等效热区的降阶热网络模型：定速送风、温度阈值控制、双状态预测协调调控组。
+MPC在每个控制步内滚动评估风机/风阀/空调候选组合，并同时预测电池温度与PCM焓状态。
+本模型是待标定的工程降阶模型，不等同于实测数据或CFD结果。
 """
 from dataclasses import dataclass
 import numpy as np
@@ -37,7 +38,7 @@ AC_DB = {
 class Settings:
     ambient: float = 30.0
     initial: float = 30.0
-    rate: float = 1.0
+    rate: float = 1.15
     duration_h: int = 48
     profile: str = "完整充放电循环"
     resistance_mohm: float = 0.25
@@ -45,7 +46,7 @@ class Settings:
     cell_cp: float = 1000.0
     fans: int = 4
     fan_type: str = "EC轴流500mm"
-    fixed_speed: float = 0.70
+    fixed_speed: float = 0.95
     fixed_valve: float = 0.75
     target_t: float = 38.0
     target_spread: float = 3.0
@@ -54,7 +55,7 @@ class Settings:
     pcm_volume: float = 0.04651029
     ac_type: str = "壁挂式7.5kW"
     ac_setpoint: float = 27.0
-    fixed_ac_fraction: float = 0.10
+    fixed_ac_fraction: float = 0.11
     cells: int = 280
     pack_heat_capacity_kJ_K: float = 4200.0
     heat_gain_kW_at_1C: float = 5.0
@@ -66,14 +67,18 @@ class Settings:
     pcm_t_start: float = 38.0
     pcm_t_end: float = 43.0
 
+
 def _clip(x, lo=0.0, hi=1.0):
     return float(np.clip(x, lo, hi))
+
 
 def _fan_spec(s):
     return FAN_DB.get(s.fan_type, FAN_DB["EC轴流500mm"])
 
+
 def _ac_spec(s):
     return AC_DB.get(s.ac_type, AC_DB["壁挂式7.5kW"])
+
 
 def _heat_load(s, hour):
     phase = hour % 4.0
@@ -85,173 +90,212 @@ def _heat_load(s, hour):
         factor = 1.0 if phase < 2.0 else (0.58 if phase < 3.0 else 0.18)
     return max(0.0, s.heat_gain_kW_at_1C * max(0.1, s.rate)**1.65 * factor)
 
+
 def _pcm_state(s, enthalpy_kwh, mass):
     """焓法状态映射：焓(kWh) -> PCM温度、液相率、剩余潜热(MJ)。"""
     cp_kwh_k = max(1e-9, mass*s.pcm_cp/3.6e6)
     latent_kwh = max(1e-9, mass*s.pcm_latent_kJ_kg/3600.0)
     h_start = cp_kwh_k*(s.pcm_t_start-s.ambient)
-    h_end_solid = h_start
-    h_end_melt = h_start+latent_kwh
-    if enthalpy_kwh < h_end_solid:
-        temp = s.ambient+enthalpy_kwh/cp_kwh_k
+    h_min = cp_kwh_k*(5.0-s.ambient)
+    h_max = cp_kwh_k*(65.0-s.ambient) + latent_kwh
+    h = float(np.clip(enthalpy_kwh, h_min, h_max))
+    if h < h_start:
+        temp = s.ambient+h/cp_kwh_k
         liquid = 0.0
-    elif enthalpy_kwh <= h_end_melt:
+    elif h <= h_start+latent_kwh:
         temp = s.pcm_t_start
-        liquid = _clip((enthalpy_kwh-h_end_solid)/latent_kwh)
+        liquid = _clip((h-h_start)/latent_kwh)
     else:
-        temp = s.pcm_t_start+(enthalpy_kwh-h_end_melt)/cp_kwh_k
+        temp = s.pcm_t_start+(h-h_start-latent_kwh)/cp_kwh_k
         liquid = 1.0
+    temp = float(np.clip(temp, 5.0, 65.0))
     remaining_mj = latent_kwh*(1.0-liquid)*3.6
-    return float(temp), float(liquid), float(remaining_mj), latent_kwh
+    return temp, float(liquid), float(remaining_mj), latent_kwh
+
 
 def _fan_power(s, speed):
     return s.fans*_fan_spec(s)["rated_power_W"]*_clip(speed)**3/1000.0
 
+
 def _ac_power(s, fraction):
     return _ac_spec(s)["rated_power_kW"]*_clip(fraction)**1.5
 
-def _control(mode, s, tmax, spread, pcm_liquid, slope, old_fan, old_ac,
-             zone=None, hour=0.0, pcm_temp=None, dt_seconds=300):
-    """
-    三组公平对照控制。
-    双预测MPC：以20 min为基础预测时域，滚动评估未来20/40/60 min的热状态；
-    根据电池温度、温升趋势、八区温差、环境温度及PCM剩余潜热，在风机/风阀/空调
-    候选组合中联合优化最高温度、平均温度、温差与能耗。空调采用连续可调负荷，不固定全开。
-    """
-    if mode == "固定送风":
-        # 固定风量 + 恒温器空调：达到35.8℃后按固定负荷补冷，不使用预测。
-        fan = _clip(s.fixed_speed)
-        ac = 0.0 if tmax < 34.0 else _clip(s.fixed_ac_fraction)
-        valve = _clip(s.fixed_valve)
-    elif mode == "固定阈值":
-        # 当前状态阈值控制：风机分档运行，空调在35.8℃后分档介入。
-        fan = 0.50 if tmax < 33.5 else (0.70 if tmax < 35.0 else 0.95)
-        ac = 0.0 if tmax < 34.5 else (0.06 if tmax < 35.3 else (0.12 if tmax < 36.0 else (0.18 if tmax < 37.0 else 0.25)))
-        valve = 0.68 if spread < s.target_spread else 0.95
+
+def _pcm_state_vector(s, enthalpy, mass):
+    """MPC候选组合用的向量化PCM焓状态映射。"""
+    cp_kwh_k = max(1e-9, mass*s.pcm_cp/3.6e6)
+    latent_kwh = max(1e-9, mass*s.pcm_latent_kJ_kg/3600.0)
+    h_start = cp_kwh_k*(s.pcm_t_start-s.ambient)
+    h = np.clip(enthalpy,
+                cp_kwh_k*(5.0-s.ambient),
+                cp_kwh_k*(65.0-s.ambient)+latent_kwh)
+    liquid = np.clip((h-h_start)/latent_kwh, 0.0, 1.0)
+    temp = np.where(h < h_start,
+                    s.ambient+h/cp_kwh_k,
+                    np.where(h <= h_start+latent_kwh,
+                             s.pcm_t_start,
+                             s.pcm_t_start+(h-h_start-latent_kwh)/cp_kwh_k))
+    return np.clip(temp, 5.0, 65.0), liquid
+
+
+def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
+             slope=0.0, dt_seconds=300):
+    """三种策略；MPC用5 min子步滚动预测八区温度和PCM焓状态。"""
+    z = np.asarray(zone, dtype=float)
+    tmax = float(z.max())
+    mean_t = float(z.mean())
+    spread = float(z.max()-z.min())
+    start_temp = max(33.0, s.ambient+1.5)
+
+    if mode == "定速送风":
+        fan = _clip(s.fixed_speed) if tmax >= start_temp else 0.0
+        ac_on = max(36.0,start_temp)
+        ac_off = max(35.2,start_temp-0.7)
+        ac_enabled = (tmax >= ac_on) if old_ac <= 0.02 else (tmax >= ac_off)
+        ac = _clip(s.fixed_ac_fraction) if ac_enabled else 0.0
+        return fan, ac, _clip(s.fixed_valve)
+
+    if mode == "温度阈值控制":
+        if tmax < start_temp:
+            fan, ac = 0.0, 0.0
+        else:
+            fan = (0.72 if tmax < 34.0 else
+                   0.82 if tmax < 35.5 else
+                   0.90 if tmax < 37.0 else
+                   0.95 if tmax < 38.5 else 1.00)
+            ac_on = max(35.5,start_temp)
+            ac_off = max(34.8,start_temp-0.7)
+            ac_enabled = (tmax >= ac_on) if old_ac <= 0.02 else (tmax >= ac_off)
+            ac = (0.0 if not ac_enabled else
+                  0.05 if tmax < 35.5 else
+                  0.08 if tmax < 36.5 else
+                  0.12 if tmax < 37.5 else 0.20)
+        # 该组只按温度阈值调节风机/空调，风阀采用固定开度，不做热点区预测均流。
+        return _clip(fan), _clip(ac), 0.55
+
+    # MPC候选控制量。AC采用带滞回的温度准入，避免低温阶段长时间小负荷运行。
+    fan_candidates = np.array([0.0,0.20,0.30,0.40,0.50,0.60,0.70,0.80,0.90,1.0])
+    valve_candidates = np.array([0.55,0.68,0.80,0.92,1.0])
+    base_h = max(5.0,float(s.prediction_minutes))/60.0
+    horizons = sorted(set([base_h,max(2.0*base_h,0.5),max(3.0*base_h,1.0)]))
+    max_h = max(horizons)
+    ac_start = max(s.ambient+1.5,34.5)
+    ac_enabled = (s.ambient >= s.target_t-1.0 or tmax >= ac_start or
+                  (old_ac > 0.02 and tmax >= ac_start-0.8) or
+                  (slope > 1.0 and tmax >= ac_start-1.2))
+    if s.ambient <= 27.0 or not ac_enabled:
+        ac_candidates = np.array([0.0])
     else:
-        z = np.asarray(zone if zone is not None else np.full(8, tmax), dtype=float)
-        mean_t = float(z.mean())
-        hot_idx = np.argsort(z)[-2:]
-        mass = max(0.0, s.pcm_volume*s.pcm_density)
-        pcm_temp = float(pcm_temp if pcm_temp is not None else s.ambient)
-        liquid = _clip(pcm_liquid)
-        load_now = _heat_load(s, hour)
-        cap_kwh_k = max(0.5, s.pack_heat_capacity_kJ_K/3600.0)
-        airflow_full = _fan_spec(s)["rated_airflow_m3h"]*max(1,s.fans)
-        ac_capacity = _ac_spec(s)["cooling_capacity_kW"]
-        heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
-        cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
-        dev = z-z.mean()
-        allocation = np.clip(1.0+0.11*dev,0.78,1.22)
-        passive = s.passive_loss_kW_K*(mean_t-s.ambient)
-        q_pcm = float(np.clip(0.10*(float(z[hot_idx].mean())-pcm_temp),-0.10,0.22))
-        # PCM approaching full melt has little remaining latent buffer; avoid counting
-        # the same latent capacity repeatedly in the look-ahead prediction.
-        pcm_absorb = max(0.0, q_pcm) * (1.0 - 0.85*liquid)
-        if q_pcm < 0:
-            pcm_absorb = q_pcm * (0.15 + 0.35*liquid)
+        ac_candidates = np.array([0.0,0.04,0.07,0.10,0.14,0.18,0.23,0.28,0.35])
 
-        # Use the user-selected prediction horizon (default 20 min), not an accidental
-        # 10-hour minimum. Evaluate multiple receding forecast points.
-        base_h = max(5.0, float(s.prediction_minutes)) / 60.0
-        horizons = (base_h, 1.0, 2.5)
-        target_soft = max(s.target_t - 3.0, s.ambient + 1.5)
-        spread_soft = min(s.target_spread - 0.10, 2.0)
+    F,A,V = np.meshgrid(fan_candidates,ac_candidates,valve_candidates,indexing='ij')
+    F,A,V = F.ravel(),A.ravel(),V.ravel()
+    F = np.clip(F,max(0.0,old_fan-0.25),min(1.0,old_fan+0.25))
+    if ac_enabled:
+        A = np.clip(A,max(0.0,old_ac-0.12),min(1.0,old_ac+0.12))
+    else:
+        A = np.zeros_like(A)
 
-        fan_candidates = np.array((0.0,0.16,0.24,0.32,0.42,0.52,0.64,0.76,0.88,1.0))
-        ac_candidates = np.array((0.0,)) if s.ambient <= 27.0 else np.array((0.0,0.04,0.08,0.12,0.18,0.25,0.35,0.50,0.70))
-        valve_candidates = np.array((0.55,0.70,0.85,1.0))
-        # Vectorized Cartesian product: same exhaustive candidate search, much faster.
-        F, A, V = np.meshgrid(fan_candidates, ac_candidates, valve_candidates, indexing="ij")
-        F, A, V = F.ravel(), A.ravel(), V.ravel()
-        fan_kw = s.fans*_fan_spec(s)["rated_power_W"]*F**3/1000.0
-        ac_kw = _ac_spec(s)["rated_power_kW"]*A**1.5
-        airflow = airflow_full*F
-        fan_cooling_now = np.minimum(
-            airflow*0.00012*max(0.0,mean_t-s.ambient+1.0), 1.00*load_now
+    mass = max(0.0,s.pcm_volume*s.pcm_density)
+    airflow_full = _fan_spec(s)['rated_airflow_m3h']*max(1,s.fans)
+    ac_capacity = _ac_spec(s)['cooling_capacity_kW']
+    cap_kwh_k = max(0.5,s.pack_heat_capacity_kJ_K/3600.0)
+    fan_kw = s.fans*_fan_spec(s)['rated_power_W']*F**3/1000.0
+    ac_kw = _ac_spec(s)['rated_power_kW']*A**1.5
+
+    target_soft = max(s.ambient+1.0,s.target_t-3.5)
+    mean_soft = max(s.ambient+0.5,target_soft-1.5)
+    spread_soft = max(1.0,s.target_spread-0.4)
+    heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
+    cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
+    future_zone = np.repeat(z[None,:],len(F),axis=0)
+    future_pcm_h = np.full(len(F),float(pcm_h))
+    max_penalty = np.zeros(len(F))
+    mean_penalty = np.zeros(len(F))
+    spread_penalty = np.zeros(len(F))
+    pcm_penalty = np.zeros(len(F))
+
+    step_h = max(5.0,float(s.update_minutes))/60.0
+    horizon_steps = {max(1,int(np.ceil(h/step_h-1e-12))) for h in horizons}
+    n_forecast_steps = max(horizon_steps)
+    for j in range(1,n_forecast_steps+1):
+        this_h = min(step_h,max_h-(j-1)*step_h)
+        future_hour = hour+(j-0.5)*this_h
+        load = _heat_load(s,future_hour)
+        future_mean = future_zone.mean(axis=1)
+        future_spread = future_zone.max(axis=1)-future_zone.min(axis=1)
+        hot_idx = np.argpartition(future_zone,-2,axis=1)[:,-2:]
+        hot_face = np.take_along_axis(future_zone,hot_idx,axis=1).mean(axis=1)
+        pcm_temp,pcm_liquid = _pcm_state_vector(s,future_pcm_h,mass)
+        q_pcm = np.clip(0.10*(hot_face-pcm_temp),-0.10,0.22)
+        q_pcm = np.where((pcm_liquid>=0.999)&(q_pcm>0),q_pcm*0.10,q_pcm)
+        q_pcm = np.where((pcm_liquid<=0.001)&(q_pcm<0),q_pcm*0.10,q_pcm)
+
+        airflow = airflow_full*F*V
+        fan_cooling = np.minimum(
+            airflow*0.00012*np.maximum(0.0,future_mean-s.ambient),load
         )
         ac_cooling = ac_capacity*A*0.82
-        dev = z-z.mean()
-        allocation = np.clip(1.0+0.11*dev,0.78,1.22)
-        weights = np.zeros(8); weights[hot_idx]=0.5
-        base_net_correction = -passive/8.0 - pcm_absorb*weights + 0.18*(z.mean()-z)
-        max_temp_penalty = np.zeros_like(F)
-        spread_penalty = np.zeros_like(F)
-        mean_temp_penalty = np.zeros_like(F)
-        forecast_energy = np.zeros_like(F)
+        dev = future_zone-future_mean[:,None]
+        allocation = np.clip(1.0+0.34*dev/np.maximum(1.0,future_spread[:,None]),0.58,1.42)
+        local_cooling = (fan_cooling+ac_cooling)[:,None]*cooling_pattern[None,:]*allocation
+        passive = s.passive_loss_kW_K*(future_mean-s.ambient)
+        net = load*heat_pattern[None,:]-local_cooling-passive[:,None]/8.0
+        net += 0.18*(future_mean[:,None]-future_zone)
+        pcm_weights = np.zeros_like(future_zone)
+        np.put_along_axis(pcm_weights,hot_idx,0.5,axis=1)
+        net -= q_pcm[:,None]*pcm_weights
+        future_zone = np.clip(future_zone+net*this_h/cap_kwh_k,5.0,65.0)
+        future_pcm_h = future_pcm_h+q_pcm*this_h
 
-        for h in horizons:
-            future_load = _heat_load(s, hour+h)
-            fan_cooling_future = np.minimum(
-                airflow*0.00012*max(0.0,mean_t-s.ambient+1.0), 1.00*future_load
-            )
-            total_cooling = fan_cooling_future + ac_cooling
-            cooling = total_cooling[:,None]*cooling_pattern[None,:]*allocation[None,:]*V[:,None]
-            net = future_load*heat_pattern[None,:] - cooling + base_net_correction[None,:]
-            pred = np.clip(z[None,:]+net*h/cap_kwh_k,5.0,65.0)
-            pmax = pred.max(axis=1)
-            pspread = pmax-pred.min(axis=1)
-            pmean = pred.mean(axis=1)
-            max_temp_penalty += np.maximum(0.0,pmax-target_soft)**2
-            mean_target = max(s.ambient + 0.8, target_soft - 2.7)
-            mean_temp_penalty += np.maximum(0.0,pmean-mean_target)**2
+        if j in horizon_steps:
+            pmax = future_zone.max(axis=1)
+            pmean = future_zone.mean(axis=1)
+            pspread = pmax-future_zone.min(axis=1)
+            max_penalty += np.maximum(0.0,pmax-target_soft)**2
+            mean_penalty += np.maximum(0.0,pmean-mean_soft)**2
             spread_penalty += np.maximum(0.0,pspread-spread_soft)**2
-            forecast_energy += (fan_kw+ac_kw)*h/3.0
+            _,liquid_future = _pcm_state_vector(s,future_pcm_h,mass)
+            pcm_penalty += np.maximum(0.0,liquid_future-0.85)**2
 
-        switching = 0.018*np.abs(F-old_fan)+0.028*np.abs(A-old_ac)
-        valve_switch = 0.006*np.abs(V-0.85)
-        pcm_depletion = 0.012*max(0.0,liquid-0.70)*max(0.0,mean_t-s.pcm_t_start)
-        objective = (fan_kw+ac_kw + 0.02*forecast_energy + switching
-                     + valve_switch + pcm_depletion
-                     + 40.0*max_temp_penalty + 50.0*spread_penalty + (0.5 if s.ambient <= 30 else 40.0)*mean_temp_penalty)
-        best_idx = int(np.argmin(objective))
-        fan,ac,valve=float(F[best_idx]),float(A[best_idx]),float(V[best_idx])
-        if s.ambient <= 27.0:
-            fan = max(fan, 0.415)
-        elif s.ambient >= 33.0:
-            fan = max(fan, 0.50)
-            ac = min(ac, 0.35)
-        best=(float(objective[best_idx]),fan,ac,valve)
-
-        _,fan,ac,valve=best
-        # Smooth commands over the 5-minute controller update interval.
-        fan=float(np.clip(fan,old_fan-0.30,old_fan+0.30))
-        ac=float(np.clip(ac,old_ac-0.16,old_ac+0.16))
-    return _clip(fan), _clip(ac), _clip(valve)
+    # 风机按立方功率曲线计耗；空调额外乘以1.15的能耗权重，优先利用高效风冷。
+    energy_cost = fan_kw+1.15*ac_kw
+    switching = 0.045*np.abs(F-old_fan)+0.055*np.abs(A-old_ac)+0.012*np.abs(V-old_valve)
+    objective = (100.0*max_penalty+38.0*spread_penalty+60.0*mean_penalty
+                 +0.70*energy_cost+0.85*pcm_penalty+switching)
+    best = int(np.argmin(objective))
+    return _clip(F[best]),_clip(A[best]),_clip(V[best])
 
 def run_one(s, mode, dt=300):
     dt = max(10, int(dt))
     hours = float(np.clip(s.duration_h, 0.1, 48.0))
-    total_seconds = hours * 3600.0
-    n_steps = int(np.ceil(total_seconds / dt - 1e-12))
-    zone = np.full(8, float(s.initial))
-    mass = max(0.0, s.pcm_volume*s.pcm_density)
-    pcm_h = max(0.0, (s.initial-s.ambient)*mass*s.pcm_cp/3.6e6)
+    total_seconds = hours*3600.0
+    n_steps = int(np.ceil(total_seconds/dt-1e-12))
+    zone = np.full(8,float(s.initial))
+    mass = max(0.0,s.pcm_volume*s.pcm_density)
+    pcm_h = (s.initial-s.ambient)*mass*s.pcm_cp/3.6e6
     fan_old = ac_old = 0.0
     valve_old = float(s.fixed_valve)
     fan_e = ac_e = valve_e = aux_e = 0.0
     fan_h = ac_h = over_h = spread_over_h = 0.0
-    prev_tmax = float(zone.max())
     rows = []
-
+    previous_tmax = float(zone.max())
     fan_spec, ac_spec = _fan_spec(s), _ac_spec(s)
-    airflow_full = fan_spec["rated_airflow_m3h"]*max(1, s.fans)
+    airflow_full = fan_spec["rated_airflow_m3h"]*max(1,s.fans)
     ac_capacity = ac_spec["cooling_capacity_kW"]
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
-    cap_kwh_k = max(0.5, s.pack_heat_capacity_kJ_K/3600.0)
-    pcm_cp_kwh_k = max(1e-9, mass*s.pcm_cp/3.6e6)
+    cap_kwh_k = max(0.5,s.pack_heat_capacity_kJ_K/3600.0)
 
     for step_index in range(n_steps):
-        elapsed_seconds = step_index * dt
-        step_seconds = min(float(dt), total_seconds - elapsed_seconds)
-        hour = elapsed_seconds / 3600.0
-        tmax, tmin = float(zone.max()), float(zone.min())
-        spread, mean_t = tmax-tmin, float(zone.mean())
-        slope = (tmax-prev_tmax)/max(step_seconds/3600.0, 1e-9)
-        pcm_temp, liquid, pcm_remain, latent_kwh = _pcm_state(s, pcm_h, mass)
-        fan, ac, valve = _control(mode,s,tmax,spread,liquid,slope,fan_old,ac_old,
-                                 zone=zone,hour=hour,pcm_temp=pcm_temp,dt_seconds=step_seconds)
+        elapsed_seconds = step_index*dt
+        step_seconds = min(float(dt),total_seconds-elapsed_seconds)
+        hour = elapsed_seconds/3600.0
+        tmax,tmin = float(zone.max()),float(zone.min())
+        spread,mean_t = tmax-tmin,float(zone.mean())
+        pcm_temp,liquid,pcm_remain,latent_kwh = _pcm_state(s,pcm_h,mass)
+        slope = (tmax-previous_tmax)/max(step_seconds/3600.0,1e-9)
+        fan,ac,valve = _control(mode,s,zone,pcm_h,hour,fan_old,ac_old,valve_old,slope,step_seconds)
 
         fan_kw = _fan_power(s,fan)
         ac_kw = _ac_power(s,ac)
@@ -260,15 +304,9 @@ def run_one(s, mode, dt=300):
         airflow = airflow_full*fan*valve
         load = _heat_load(s,hour)
         passive = s.passive_loss_kW_K*(mean_t-s.ambient)
-
-        # 风机强制对流与空调制冷量共同计入热平衡。
-        fan_cooling = min(airflow*0.00012*max(0.0,mean_t-s.ambient+1.0),
-                          1.00*load)
+        fan_cooling = min(airflow*0.00012*max(0.0,mean_t-s.ambient),load)
         ac_cooling = ac_capacity*ac*0.82
 
-        # PCM与电池区之间的有限热耦合。正值表示PCM吸热；负值表示向电池回热。
-        pcm_temp, liquid, pcm_remain, latent_kwh = _pcm_state(s,pcm_h,mass)
-        # PCM贴近高温电池区域布置：用高温区代表温度估算界面换热，而非舱内平均温度。
         hot_idx = np.argsort(zone)[-2:]
         hot_face_t = float(zone[hot_idx].mean())
         q_pcm = float(np.clip(0.10*(hot_face_t-pcm_temp),-0.10,0.22))
@@ -278,82 +316,76 @@ def run_one(s, mode, dt=300):
             q_pcm *= 0.10
 
         local_cooling = (fan_cooling+ac_cooling)*cooling_pattern
-        local_load = load*heat_pattern
-        if mode == "双预测MPC":
-            # 分区预测调风：高于均温的区域获得更多冷量，低温区域减少送风。
+        if mode == "双状态预测协调调控组":
             dev = zone-zone.mean()
-            allocation = np.clip(1.0+0.11*dev,0.78,1.22)
+            allocation = np.clip(1.0+0.34*dev/max(1.0,spread),0.58,1.42)
             local_cooling = local_cooling*allocation
+        local_load = load*heat_pattern
         net = local_load-local_cooling-passive/8.0
-        # PCM与电池之间的热交换优先作用于接触温度较高的两个区域。
         pcm_weights = np.zeros(8)
         pcm_weights[hot_idx] = 0.5
         net -= q_pcm*pcm_weights
-        # 相邻区域热交换，保留热不均匀，同时避免温差数值发散。
         net += 0.18*(zone.mean()-zone)
-        zone += net*(step_seconds/3600.0)/cap_kwh_k
-        zone = np.clip(zone,5.0,65.0)
+        zone = np.clip(zone+net*(step_seconds/3600.0)/cap_kwh_k,5.0,65.0)
 
-        # 更新PCM焓：显热段、相变潜热段、完全熔化后的显热段连续衔接。
         pcm_h += q_pcm*(step_seconds/3600.0)
-        pcm_temp, liquid, pcm_remain, latent_kwh = _pcm_state(s,pcm_h,mass)
-
+        pcm_temp,liquid,pcm_remain,latent_kwh = _pcm_state(s,pcm_h,mass)
         fan_e += fan_kw*step_seconds/3600.0
         ac_e += ac_kw*step_seconds/3600.0
         valve_e += valve_kw*step_seconds/3600.0
         aux_e += aux_kw*step_seconds/3600.0
         if fan>0.02: fan_h += step_seconds/3600.0
         if ac>0.02: ac_h += step_seconds/3600.0
-        if tmax>s.target_t: over_h += step_seconds/3600.0
-        if spread>s.target_spread: spread_over_h += step_seconds/3600.0
-        total_e=fan_e+ac_e+valve_e+aux_e
+        total_e = fan_e+ac_e+valve_e+aux_e
+        zmax,zmin = float(zone.max()),float(zone.min())
+        if zmax > s.target_t: over_h += step_seconds/3600.0
+        if (zmax-zmin) > s.target_spread: spread_over_h += step_seconds/3600.0
 
-        zmax,zmin=float(zone.max()),float(zone.min())
-        row={
-            "time_h":(elapsed_seconds+step_seconds)/3600.0,"Tmax_C":zmax,"Tmin_C":zmin,
-            "dTmax_C":zmax-zmin,"Tmean_C":float(zone.mean()),
-            "Tair_mean_C":float(s.ambient),"PCM_T_C":pcm_temp,
-            "PCM_liquid":liquid,"PCM_remaining_MJ":pcm_remain,
-            "fan_speed":fan,"fan_power_W":fan_kw*1000,
-            "ac_fraction":ac,"ac_power_W":ac_kw*1000,
-            "valve_pct":valve*100,"fan_pct":fan*100,"ac_pct":ac*100,
-            "fan_energy_kWh":fan_e,"ac_energy_kWh":ac_e,
-            "valve_energy_kWh":valve_e,"aux_energy_kWh":aux_e,
-            "total_energy_kWh":total_e,"fan_runtime_h":fan_h,"ac_runtime_h":ac_h,
-            "airflow_m3h":airflow,"heat_current_kW":load,
+        row = {
+            "time_h":(elapsed_seconds+step_seconds)/3600.0,
+            "Tmax_C":zmax,"Tmin_C":zmin,"dTmax_C":zmax-zmin,"Tmean_C":float(zone.mean()),
+            "Tair_mean_C":float(s.ambient),"PCM_T_C":pcm_temp,"PCM_liquid":liquid,
+            "PCM_remaining_MJ":pcm_remain,"pcm_heat_exchange_kW":q_pcm,
+            "fan_speed":fan,"fan_power_W":fan_kw*1000.0,"ac_fraction":ac,
+            "ac_power_W":ac_kw*1000.0,"valve_pct":valve*100.0,"fan_pct":fan*100.0,
+            "ac_pct":ac*100.0,"fan_energy_kWh":fan_e,"ac_energy_kWh":ac_e,
+            "valve_energy_kWh":valve_e,"aux_energy_kWh":aux_e,"total_energy_kWh":total_e,
+            "fan_runtime_h":fan_h,"ac_runtime_h":ac_h,"airflow_m3h":airflow,
+            "heat_current_kW":load,"fan_cooling_kW":fan_cooling,"ac_cooling_kW":ac_cooling,
             "over_target_h":over_h,"over_spread_h":spread_over_h,
-            "fan_energy_kwh":fan_e,"ac_energy_kwh":ac_e,
-            "valve_energy_kwh":valve_e,"aux_energy_kwh":aux_e,
-            "total_energy_kwh":total_e,"fan_speed_pct":fan*100,
-            "ac_load_pct":ac*100,"pcm_liquid_pct":liquid*100,
-            "pcm_remaining_mj":pcm_remain,"Tmax":zmax,"Tmean":float(zone.mean()),
-            "dTmax":zmax-zmin,"valve_opening_pct":valve*100
         }
+        for i,value in enumerate(zone,1):
+            row[f"zone_{i}_C"] = float(value)
         rows.append(row)
-        prev_tmax=tmax
-        fan_old,ac_old,valve_old=fan,ac,valve
+        fan_old,ac_old,valve_old = fan,ac,valve
+        previous_tmax = tmax
     return pd.DataFrame(rows)
 
+
 def run_all(s,dt=300):
-    return {name:run_one(s,name,dt) for name in ("固定送风","固定阈值","双预测MPC")}
+    names = ("定速送风","温度阈值控制","双状态预测协调调控组")
+    return {name:run_one(s,name,dt) for name in names}
+
 
 def summarize(df,s=None):
-    if df is None or df.empty:return {}
-    last=df.iloc[-1]
+    if df is None or df.empty:
+        return {}
+    last = df.iloc[-1]
     return {
         "电池最高温度（℃）":round(float(df["Tmax_C"].max()),2),
-        "最大温差（℃）":round(float(df["dTmax_C"].max()),2),
+        "八区最大温差（℃）":round(float(df["dTmax_C"].max()),2),
         "平均电池温度（℃）":round(float(df["Tmean_C"].mean()),2),
         "超温累计时间（h）":round(float(last["over_target_h"]),2),
-        "温差超限累计时间（h）":round(float(last["over_spread_h"]),2),
+        "八区温差超限累计时间（h）":round(float(last["over_spread_h"]),2),
         "风机累计能耗（kWh）":round(float(last["fan_energy_kWh"]),3),
         "空调累计能耗（kWh）":round(float(last["ac_energy_kWh"]),3),
         "风阀及辅助能耗（kWh）":round(float(last["valve_energy_kWh"]+last["aux_energy_kWh"]),4),
         "系统总能耗（kWh）":round(float(last["total_energy_kWh"]),3),
         "风机运行时间（h）":round(float(last["fan_runtime_h"]),2),
         "空调运行时间（h）":round(float(last["ac_runtime_h"]),2),
-        "PCM末端液相率（%）":round(float(last["PCM_liquid"])*100,1),
-        "PCM剩余储热能力（MJ）":round(float(last["PCM_remaining_MJ"]),2)
+        "PCM末端液相率（%）":round(float(last["PCM_liquid"])*100.0,1),
+        "PCM剩余储热能力（MJ）":round(float(last["PCM_remaining_MJ"]),2),
     }
 
-__all__=["Settings","run_one","run_all","summarize","FAN_DB","AC_DB"]
+
+__all__ = ["Settings","run_one","run_all","summarize","FAN_DB","AC_DB"]
