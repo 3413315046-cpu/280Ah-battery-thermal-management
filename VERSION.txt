@@ -1,6 +1,2 @@
-WEBSITE v20.1 | CAD拓扑部署热修复与三策略控制优化
-Deployment: ASCII topology filenames; legacy Stage15 prefix fallback; missing 5 inter-pack air-gap CSV included.
-App: CAD asset loading failure is caught and reported without taking down the home and comparison tabs.
-Reduced-order default controller: fixed-flow baseline, current-temperature threshold control with current-zone feedback, dual-state predictive MPC.
-MPC objective: stronger maximum-temperature, mean-temperature and zone-spread priorities; energy optimized after thermal objectives.
-Default benchmark outputs are computed dynamically by thermal_engine.py; no metric values are hardcoded into the dashboard.
+WEBSITE v20.2 | MPC空调参与优化
+Scope: thermal_engine.py patch only; no CAD changes.
