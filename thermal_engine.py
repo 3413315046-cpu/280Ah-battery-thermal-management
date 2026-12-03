@@ -1,4 +1,4 @@
-"""280Ah储能电池舱热管理仿真引擎 v17。
+"""280Ah储能电池舱热管理仿真引擎 v21。
 
 三组同工况、八个等效热区的降阶热网络模型：定速送风、温度阈值控制、双状态预测协调调控组。
 MPC在每个控制步内滚动评估风机/风阀/空调候选组合，并同时预测电池温度与PCM焓状态。
@@ -118,7 +118,7 @@ def _fan_power(s, speed):
 
 
 def _ac_power(s, fraction):
-    return _ac_spec(s)["rated_power_kW"]*_clip(fraction)**1.5
+    return _ac_spec(s)["rated_power_kW"]*_clip(fraction)
 
 
 def _pcm_state_vector(s, enthalpy, mass):
@@ -149,8 +149,8 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
 
     if mode == "定速送风":
         fan = _clip(s.fixed_speed) if tmax >= start_temp else 0.0
-        ac_on = max(36.0,start_temp)
-        ac_off = max(35.2,start_temp-0.7)
+        ac_on = max(34.0,start_temp)
+        ac_off = max(33.3,start_temp-0.7)
         ac_enabled = (tmax >= ac_on) if old_ac <= 0.02 else (tmax >= ac_off)
         ac = _clip(s.fixed_ac_fraction) if ac_enabled else 0.0
         return fan, ac, _clip(s.fixed_valve)
@@ -163,8 +163,8 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
             fan = (0.80 if tmax < 34.0 else
                    0.90 if tmax < 35.0 else
                    0.96 if tmax < 36.0 else 1.00)
-            ac_on = max(34.8, start_temp)
-            ac_off = max(34.2, start_temp-0.6)
+            ac_on = max(33.5, start_temp)
+            ac_off = max(32.9, start_temp-0.6)
             ac_enabled = (tmax >= ac_on) if old_ac <= 0.02 else (tmax >= ac_off)
             ac = (0.0 if not ac_enabled else
                   0.15 if tmax < 35.5 else
@@ -174,38 +174,39 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
         valve = 0.60 + 0.02*max(0.0, spread-2.0)
         return _clip(fan), _clip(ac), _clip(valve)
 
-    # MPC候选控制量。AC采用带滞回的温度准入，避免低温阶段长时间小负荷运行。
+    # Predict thermal demand before the current temperature reaches the limit.
     fan_candidates = np.array([0.0,0.20,0.30,0.40,0.50,0.60,0.70,0.80,0.90,1.0])
     valve_candidates = np.array([0.55,0.68,0.80,0.92,1.0])
     base_h = max(5.0,float(s.prediction_minutes))/60.0
     horizons = sorted(set([base_h,max(2.0*base_h,0.5),max(3.0*base_h,1.0)]))
     max_h = max(horizons)
-    ac_start = max(s.ambient+1.5,34.5)
-    ac_enabled = (s.ambient >= s.target_t-1.0 or tmax >= ac_start or
-                  (old_ac > 0.02 and tmax >= ac_start-0.8) or
-                  (slope > 1.0 and tmax >= ac_start-1.2))
-    if s.ambient <= 27.0 or not ac_enabled:
+    gate_mass = max(0.0,s.pcm_volume*s.pcm_density)
+    gate_liquid = _pcm_state(s,pcm_h,gate_mass)[1]
+    ac_start = min(s.target_t-2.0,max(s.ambient+0.8,min(33.0,s.target_t-6.5)))
+    projected = tmax + max(0.0,float(slope))*base_h
+    # Zero remains a valid action when cooling is unnecessary.
+    ac_enabled = (projected >= ac_start or
+                  (old_ac > 0.02 and tmax >= ac_start-0.5) or
+                  (gate_liquid >= 0.65 and projected >= ac_start-1.0))
+    ac_candidates = np.array([0.0,0.06,0.10,0.15,0.22,0.30,0.40,0.55,0.70,0.85,1.0])
+    if not ac_enabled:
         ac_candidates = np.array([0.0])
-    else:
-        ac_candidates = np.array([0.0,0.04,0.07,0.10,0.14,0.18,0.23,0.28,0.35])
-
     F,A,V = np.meshgrid(fan_candidates,ac_candidates,valve_candidates,indexing='ij')
     F,A,V = F.ravel(),A.ravel(),V.ravel()
     F = np.clip(F,max(0.0,old_fan-0.25),min(1.0,old_fan+0.25))
-    if ac_enabled:
-        A = np.clip(A,max(0.0,old_ac-0.12),min(1.0,old_ac+0.12))
-    else:
-        A = np.zeros_like(A)
+    A = np.clip(A,max(0.0,old_ac-0.20),min(1.0,old_ac+0.20))
+    V = np.clip(V,max(0.0,old_valve-0.25),min(1.0,old_valve+0.25))
+    F,A,V = np.unique(np.column_stack([F,A,V]),axis=0).T
 
     mass = max(0.0,s.pcm_volume*s.pcm_density)
     airflow_full = _fan_spec(s)['rated_airflow_m3h']*max(1,s.fans)
     ac_capacity = _ac_spec(s)['cooling_capacity_kW']
     cap_kwh_k = max(0.5,s.pack_heat_capacity_kJ_K/3600.0)
     fan_kw = s.fans*_fan_spec(s)['rated_power_W']*F**3/1000.0
-    ac_kw = _ac_spec(s)['rated_power_kW']*A**1.5
+    ac_kw = _ac_spec(s)['rated_power_kW']*A
 
-    target_soft = max(s.ambient+1.0,s.target_t-4.0)
-    mean_soft = max(s.ambient+0.5,target_soft-2.0)
+    target_soft = min(s.target_t-0.5,max(s.ambient+0.8,s.target_t-6.0))
+    mean_soft = target_soft-0.8
     spread_soft = max(1.0,s.target_spread-0.6)
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
@@ -221,7 +222,7 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     n_forecast_steps = max(horizon_steps)
     for j in range(1,n_forecast_steps+1):
         this_h = min(step_h,max_h-(j-1)*step_h)
-        future_hour = hour+(j-0.5)*this_h
+        future_hour = hour+(j-1)*step_h
         load = _heat_load(s,future_hour)
         future_mean = future_zone.mean(axis=1)
         future_spread = future_zone.max(axis=1)-future_zone.min(axis=1)
@@ -257,13 +258,13 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
             mean_penalty += np.maximum(0.0,pmean-mean_soft)**2
             spread_penalty += np.maximum(0.0,pspread-spread_soft)**2
             _,liquid_future = _pcm_state_vector(s,future_pcm_h,mass)
-            pcm_penalty += np.maximum(0.0,liquid_future-0.85)**2
+            pcm_penalty += np.maximum(0.0,liquid_future-0.65)**2
 
-    # 风机按立方功率曲线计耗；空调额外乘以1.15的能耗权重，优先利用高效风冷。
-    energy_cost = fan_kw+1.15*ac_kw
+    # Integrate candidate electrical power over the forecast horizon.
+    energy_cost = max_h*(fan_kw+ac_kw+0.018)+0.004*step_h*(np.abs(V-old_valve)>0.025)
     switching = 0.045*np.abs(F-old_fan)+0.055*np.abs(A-old_ac)+0.012*np.abs(V-old_valve)
     objective = (100.0*max_penalty+38.0*spread_penalty+100.0*mean_penalty
-                 +0.70*energy_cost+0.85*pcm_penalty+switching)
+                 +2.0*energy_cost+8.0*pcm_penalty+switching)
     best = int(np.argmin(objective))
     return _clip(F[best]),_clip(A[best]),_clip(V[best])
 
