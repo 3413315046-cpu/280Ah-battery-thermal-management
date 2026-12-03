@@ -182,15 +182,18 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     max_h = max(horizons)
     gate_mass = max(0.0,s.pcm_volume*s.pcm_density)
     gate_liquid = _pcm_state(s,pcm_h,gate_mass)[1]
-    ac_start = min(s.target_t-2.0,max(s.ambient+0.8,min(33.0,s.target_t-6.5)))
+    # Earlier cooling admission: 30.8 C at the default 30 C ambient / 38 C target.
+    ac_start = max(s.ac_setpoint+0.5,min(s.target_t-3.0,s.ambient+0.8))
     projected = tmax + max(0.0,float(slope))*base_h
-    # Zero remains a valid action when cooling is unnecessary.
+    # Require low-load AC when predicted heat demand warrants cooling; allow shutdown otherwise.
     ac_enabled = (projected >= ac_start or
                   (old_ac > 0.02 and tmax >= ac_start-0.5) or
                   (gate_liquid >= 0.65 and projected >= ac_start-1.0))
     ac_candidates = np.array([0.0,0.06,0.10,0.15,0.22,0.30,0.40,0.55,0.70,0.85,1.0])
-    if not ac_enabled:
+    if not ac_enabled or tmax < s.ac_setpoint:
         ac_candidates = np.array([0.0])
+    else:
+        ac_candidates = ac_candidates[ac_candidates > 0.0]
     F,A,V = np.meshgrid(fan_candidates,ac_candidates,valve_candidates,indexing='ij')
     F,A,V = F.ravel(),A.ravel(),V.ravel()
     F = np.clip(F,max(0.0,old_fan-0.25),min(1.0,old_fan+0.25))
