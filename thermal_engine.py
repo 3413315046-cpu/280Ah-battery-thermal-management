@@ -213,9 +213,9 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     # Keep a modest predictive margin below the user temperature target.
     # Aim materially below the protection limit so the MPC competes on both
     # peak and average temperature rather than merely staying under the limit.
-    target_soft = max(s.ambient+1.5, s.target_t-4.0)
-    mean_soft = max(s.ambient+1.0, s.target_t-5.0)
-    spread_soft = max(1.0,s.target_spread-0.5)
+    target_soft = max(s.ambient+1.2, s.target_t-6.0)
+    mean_soft = max(s.ambient+0.8, s.target_t-6.5)
+    spread_soft = max(0.8,s.target_spread-0.8)
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
     future_zone = np.repeat(z[None,:],len(F),axis=0)
@@ -274,8 +274,8 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     energy_cost = max_h*(fan_kw+ac_kw+0.018)+0.004*step_h*(np.abs(V-old_valve)>0.025)
     ac_energy_cost = max_h*ac_kw
     switching = 0.045*np.abs(F-old_fan)+0.055*np.abs(A-old_ac)+0.012*np.abs(V-old_valve)
-    thermal_cost = (420.0*max_penalty+90.0*spread_penalty+260.0*mean_penalty
-                    +12.0*pcm_penalty)
+    thermal_cost = (560.0*max_penalty+130.0*spread_penalty+380.0*mean_penalty
+                    +16.0*pcm_penalty)
     objective = thermal_cost+5.0*energy_cost+3.0*ac_energy_cost+switching
 
     # If any fan/valve-only candidate meets the predicted temperature and
