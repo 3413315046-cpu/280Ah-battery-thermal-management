@@ -173,7 +173,7 @@ def zone_heatmap(df):
     return dark_chart(fig,360,False)
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, version="v17_dual_state_predictive_mpc"):
+def calculate(settings, version="v21_predictive_ac"):
     return run_all(settings, dt=300)
 
 st.markdown("""
@@ -683,5 +683,5 @@ with cad192:
                     st.download_button(f"下载{label}",(Path(__file__).parent/"templates"/filename).read_bytes(),
                                        file_name=filename,mime="text/csv")
 
-    st.caption("平台版本：v20。首页和三组对照保留v17降阶模型；新增Stage15 v4.7.1目标CAD 192状态开环预测、风机/风阀/空调滚动闭环MPC、证据台账审查和时序导出。两类模型的结果分别展示，不互相替代。")
+    st.caption("平台版本：v21。首页和三组对照采用双状态滚动预测降阶模型；新增Stage15 v4.7.1目标CAD 192状态开环预测、风机/风阀/空调滚动闭环MPC、证据台账审查和时序导出。两类模型的结果分别展示，不互相替代。")
 
