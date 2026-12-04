@@ -173,7 +173,7 @@ def zone_heatmap(df):
     return dark_chart(fig,360,False)
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, version="v21_4_tighter_thermal_targets"):
+def calculate(settings, version="v21_5_balanced_thermal_energy_mpc"):
     return run_all(settings, dt=300)
 
 st.markdown("""
