@@ -173,7 +173,7 @@ def zone_heatmap(df):
     return dark_chart(fig,360,False)
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, version="v21_2_peak_mean_priority_mpc"):
+def calculate(settings, version="v21_3_live_validation_and_cache"):
     return run_all(settings, dt=300)
 
 st.markdown("""
@@ -238,6 +238,16 @@ saving_fixed = (fixed["系统总能耗（kWh）"]-mpc["系统总能耗（kWh）"
 saving_threshold = (threshold["系统总能耗（kWh）"]-mpc["系统总能耗（kWh）"])/max(1e-9,threshold["系统总能耗（kWh）"])*100
 mpc_pass = (mpc["电池最高温度（℃）"] <= target_t and
             mpc["八区最大温差（℃）"] <= target_spread)
+comparison_pass = all(
+    mpc[key] < min(summaries[name][key] for name in GROUPS if name != "双状态预测协调调控组")
+    for key in ["电池最高温度（℃）", "平均电池温度（℃）", "八区最大温差（℃）", "系统总能耗（kWh）"]
+)
+comparison_checks = {
+    "最高温度最低": mpc["电池最高温度（℃）"] < min(fixed["电池最高温度（℃）"], threshold["电池最高温度（℃）"]),
+    "平均温度最低": mpc["平均电池温度（℃）"] < min(fixed["平均电池温度（℃）"], threshold["平均电池温度（℃）"]),
+    "最大温差最低": mpc["八区最大温差（℃）"] < min(fixed["八区最大温差（℃）"], threshold["八区最大温差（℃）"]),
+    "系统总能耗最低": mpc["系统总能耗（kWh）"] < min(fixed["系统总能耗（kWh）"], threshold["系统总能耗（kWh）"]),
+}
 
 home,compare,cad192 = st.tabs(["01  双状态预测与智能调控首页","02  三组同工况性能对比","03  目标CAD模型与闭环MPC"])
 
@@ -247,6 +257,11 @@ with home:
         st.markdown('<span class="status-pill">● 当前工况达到温度与温差设定目标</span>',unsafe_allow_html=True)
     else:
         st.warning("当前工况未同时达到最高温度和八区温差目标，请查看控制响应与设备能力。")
+    if comparison_pass:
+        st.success("本轮实际计算通过四项综合对比：双预测组最高温度、平均温度、最大温差和系统总能耗均低于另外两组。")
+    else:
+        failed = [label for label, passed in comparison_checks.items() if not passed]
+        st.warning("本轮实际计算尚未实现四项指标全面领先，未通过项：" + "、".join(failed) + "。下方曲线、指标表和CSV均展示本轮计算值，不以目标值替代结果。")
 
     k1,k2,k3,k4,k5,k6 = st.columns(6,gap="small")
     with k1:
@@ -429,7 +444,7 @@ with compare:
         st.download_button(
             "下载三组评价指标 CSV",
             table.to_csv(encoding="utf-8-sig").encode("utf-8-sig"),
-            file_name="thermal_management_summary_v17.csv",
+            file_name="thermal_management_summary_v21_3.csv",
             mime="text/csv",use_container_width=True
         )
     with right:
@@ -437,7 +452,7 @@ with compare:
         st.download_button(
             "下载全时序仿真数据 CSV",
             all_df.to_csv(index=False).encode("utf-8-sig"),
-            file_name="thermal_management_timeseries_v17.csv",
+            file_name="thermal_management_timeseries_v21_3.csv",
             mime="text/csv",use_container_width=True
         )
 
