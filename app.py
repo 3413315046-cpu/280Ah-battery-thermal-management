@@ -173,7 +173,7 @@ def zone_heatmap(df):
     return dark_chart(fig,360,False)
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, version="v21_1_fan_first_energy_mpc"):
+def calculate(settings, version="v21_2_peak_mean_priority_mpc"):
     return run_all(settings, dt=300)
 
 st.markdown("""
