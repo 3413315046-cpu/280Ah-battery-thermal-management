@@ -208,9 +208,11 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     fan_kw = s.fans*_fan_spec(s)['rated_power_W']*F**3/1000.0
     ac_kw = _ac_spec(s)['rated_power_kW']*A
 
-    target_soft = min(s.target_t-0.5,max(s.ambient+0.8,s.target_t-6.0))
-    mean_soft = target_soft-0.8
-    spread_soft = max(1.0,s.target_spread-0.6)
+    # Avoid an unrealistically cold internal setpoint that drives continuous AC use.
+    # Keep a modest predictive margin below the user temperature target.
+    target_soft = max(s.ambient+1.5, s.target_t-1.0)
+    mean_soft = max(s.ambient+1.0, s.target_t-2.0)
+    spread_soft = max(1.0,s.target_spread-0.4)
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
     future_zone = np.repeat(z[None,:],len(F),axis=0)
@@ -263,12 +265,30 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
             _,liquid_future = _pcm_state_vector(s,future_pcm_h,mass)
             pcm_penalty += np.maximum(0.0,liquid_future-0.65)**2
 
-    # Integrate candidate electrical power over the forecast horizon.
+    # Energy-aware coordinated dispatch: electricity is charged explicitly,
+    # with an additional AC penalty so the optimizer prefers efficient fan/duct
+    # cooling whenever it can satisfy the same thermal constraints.
     energy_cost = max_h*(fan_kw+ac_kw+0.018)+0.004*step_h*(np.abs(V-old_valve)>0.025)
+    ac_energy_cost = max_h*ac_kw
     switching = 0.045*np.abs(F-old_fan)+0.055*np.abs(A-old_ac)+0.012*np.abs(V-old_valve)
-    objective = (100.0*max_penalty+38.0*spread_penalty+100.0*mean_penalty
-                 +2.0*energy_cost+8.0*pcm_penalty+switching)
-    best = int(np.argmin(objective))
+    thermal_cost = (100.0*max_penalty+38.0*spread_penalty+100.0*mean_penalty
+                    +8.0*pcm_penalty)
+    objective = thermal_cost+8.0*energy_cost+5.0*ac_energy_cost+switching
+
+    # If any fan/valve-only candidate meets the predicted temperature and
+    # spread limits, do not spend AC energy for a negligible temperature gain.
+    feasible = ((max_penalty <= 1e-10) & (mean_penalty <= 1e-10)
+                & (spread_penalty <= 1e-10))
+    feasible_no_ac = feasible & (A <= 1e-9)
+    feasible_any = feasible
+    if np.any(feasible_no_ac):
+        score = energy_cost + switching
+        best = int(np.argmin(np.where(feasible_no_ac,score,np.inf)))
+    elif np.any(feasible_any):
+        score = energy_cost + 2.5*ac_energy_cost + switching
+        best = int(np.argmin(np.where(feasible_any,score,np.inf)))
+    else:
+        best = int(np.argmin(objective))
     return _clip(F[best]),_clip(A[best]),_clip(V[best])
 
 def run_one(s, mode, dt=300):
