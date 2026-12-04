@@ -1,0 +1,36 @@
+name: Live 48h thermal model validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "thermal_engine.py"
+      - "validation/validate_live_48h_v21_3.py"
+      - ".github/workflows/live-48h-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install model dependencies
+        run: python -m pip install --upgrade pip pandas numpy
+      - name: Run fresh 48-hour three-strategy simulation
+        run: python validation/validate_live_48h_v21_3.py
+      - name: Upload fresh simulation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-v21-3-48h-validation
+          path: validation/live_v21_3/
+          if-no-files-found: warn
