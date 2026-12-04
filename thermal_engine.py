@@ -213,9 +213,9 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     # Keep a modest predictive margin below the user temperature target.
     # Aim materially below the protection limit so the MPC competes on both
     # peak and average temperature rather than merely staying under the limit.
-    target_soft = max(s.ambient+1.4, s.target_t-5.0)
-    mean_soft = max(s.ambient+1.0, s.target_t-5.5)
-    spread_soft = max(1.0,s.target_spread-0.7)
+    target_soft = max(s.ambient+1.8, s.target_t-4.5)
+    mean_soft = max(s.ambient+1.5, s.target_t-5.0)
+    spread_soft = max(1.2,s.target_spread-0.5)
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
     future_zone = np.repeat(z[None,:],len(F),axis=0)
