@@ -175,8 +175,8 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
         return _clip(fan), _clip(ac), _clip(valve)
 
     # Predict thermal demand before the current temperature reaches the limit.
-    fan_candidates = np.array([0.0,0.20,0.30,0.40,0.50,0.60,0.70,0.80,0.90,1.0])
-    valve_candidates = np.array([0.55,0.68,0.80,0.92,1.0])
+    fan_candidates = np.array([0.0,0.25,0.40,0.55,0.70,0.82,0.92,1.0])
+    valve_candidates = np.array([0.65,0.78,0.88,0.96,1.0])
     base_h = max(5.0,float(s.prediction_minutes))/60.0
     horizons = sorted(set([base_h,max(2.0*base_h,0.5),max(3.0*base_h,1.0)]))
     max_h = max(horizons)
@@ -196,7 +196,8 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
         ac_candidates = ac_candidates[ac_candidates > 0.0]
     F,A,V = np.meshgrid(fan_candidates,ac_candidates,valve_candidates,indexing='ij')
     F,A,V = F.ravel(),A.ravel(),V.ravel()
-    F = np.clip(F,max(0.0,old_fan-0.25),min(1.0,old_fan+0.25))
+    # Permit a faster fan response to predicted thermal peaks; switching is penalized below.
+    F = np.clip(F,max(0.0,old_fan-0.50),min(1.0,old_fan+0.50))
     A = np.clip(A,max(0.0,old_ac-0.20),min(1.0,old_ac+0.20))
     V = np.clip(V,max(0.0,old_valve-0.25),min(1.0,old_valve+0.25))
     F,A,V = np.unique(np.column_stack([F,A,V]),axis=0).T
@@ -210,9 +211,11 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
 
     # Avoid an unrealistically cold internal setpoint that drives continuous AC use.
     # Keep a modest predictive margin below the user temperature target.
-    target_soft = max(s.ambient+1.5, s.target_t-1.0)
-    mean_soft = max(s.ambient+1.0, s.target_t-2.0)
-    spread_soft = max(1.0,s.target_spread-0.4)
+    # Aim materially below the protection limit so the MPC competes on both
+    # peak and average temperature rather than merely staying under the limit.
+    target_soft = max(s.ambient+1.5, s.target_t-4.0)
+    mean_soft = max(s.ambient+1.0, s.target_t-5.0)
+    spread_soft = max(1.0,s.target_spread-0.5)
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
     future_zone = np.repeat(z[None,:],len(F),axis=0)
@@ -271,9 +274,9 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     energy_cost = max_h*(fan_kw+ac_kw+0.018)+0.004*step_h*(np.abs(V-old_valve)>0.025)
     ac_energy_cost = max_h*ac_kw
     switching = 0.045*np.abs(F-old_fan)+0.055*np.abs(A-old_ac)+0.012*np.abs(V-old_valve)
-    thermal_cost = (100.0*max_penalty+38.0*spread_penalty+100.0*mean_penalty
-                    +8.0*pcm_penalty)
-    objective = thermal_cost+8.0*energy_cost+5.0*ac_energy_cost+switching
+    thermal_cost = (420.0*max_penalty+90.0*spread_penalty+260.0*mean_penalty
+                    +12.0*pcm_penalty)
+    objective = thermal_cost+5.0*energy_cost+3.0*ac_energy_cost+switching
 
     # If any fan/valve-only candidate meets the predicted temperature and
     # spread limits, do not spend AC energy for a negligible temperature gain.
