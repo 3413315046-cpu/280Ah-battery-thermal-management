@@ -183,7 +183,9 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     gate_mass = max(0.0,s.pcm_volume*s.pcm_density)
     gate_liquid = _pcm_state(s,pcm_h,gate_mass)[1]
     # Earlier cooling admission: 30.8 C at the default 30 C ambient / 38 C target.
-    ac_start = max(s.ac_setpoint+0.5,min(s.target_t-3.0,s.ambient+0.8))
+    # Avoid near-continuous compressor trickle: admit AC only when forecast
+    # temperature approaches a meaningful thermal threshold (34 C by default).
+    ac_start = max(s.ac_setpoint+3.0,min(s.target_t-3.0,s.ambient+4.0))
     projected = tmax + max(0.0,float(slope))*base_h
     # Require low-load AC when predicted heat demand warrants cooling; allow shutdown otherwise.
     ac_enabled = (projected >= ac_start or
