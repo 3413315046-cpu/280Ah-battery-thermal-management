@@ -173,7 +173,7 @@ def zone_heatmap(df):
     return dark_chart(fig,360,False)
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, version="v21_7_predictive_ac_deadband"):
+def calculate(settings, version="v21_8_predictive_ac_pulse"):
     return run_all(settings, dt=300)
 
 st.markdown("""
