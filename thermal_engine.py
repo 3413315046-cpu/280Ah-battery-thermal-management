@@ -197,7 +197,10 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     if not ac_enabled or tmax < s.ac_setpoint:
         ac_candidates = np.array([0.0])
     else:
-        ac_candidates = ac_candidates[ac_candidates > 0.0]
+        # Keep compressor-off as a valid MPC action even after the cooling
+        # gate opens. The optimizer may use fan/valve-only cooling when it
+        # satisfies all predicted thermal constraints, avoiding needless AC.
+        ac_candidates = np.concatenate(([0.0], ac_candidates[ac_candidates > 0.0]))
     F,A,V = np.meshgrid(fan_candidates,ac_candidates,valve_candidates,indexing='ij')
     F,A,V = F.ravel(),A.ravel(),V.ravel()
     # Permit a faster fan response to predicted thermal peaks; switching is penalized below.
