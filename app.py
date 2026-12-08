@@ -173,7 +173,7 @@ def zone_heatmap(df):
     return dark_chart(fig,360,False)
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, version="v22_5_fine_search_validated_spread"):
+def calculate(settings, version="v22_6_ac_off_candidate"):
     return run_all(settings, dt=300)
 
 st.markdown("""
