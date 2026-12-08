@@ -173,7 +173,7 @@ def zone_heatmap(df):
     return dark_chart(fig,360,False)
 
 @st.cache_data(show_spinner=False)
-def calculate(settings, version="v22_7_joint_energy_dispatch"):
+def calculate(settings, version="v22_8_fine_energy_search"):
     return run_all(settings, dt=300)
 
 st.markdown("""
