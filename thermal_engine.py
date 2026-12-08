@@ -249,7 +249,7 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
         )
         ac_cooling = ac_capacity*A*0.82
         dev = future_zone-future_mean[:,None]
-        allocation = np.clip(1.0+0.34*dev/np.maximum(1.0,future_spread[:,None]),0.58,1.42)
+        allocation = np.clip(1.0+0.18*dev/np.maximum(1.0,future_spread[:,None]),0.58,1.42)
         local_cooling = (fan_cooling+ac_cooling)[:,None]*cooling_pattern[None,:]*allocation
         passive = s.passive_loss_kW_K*(future_mean-s.ambient)
         net = load*heat_pattern[None,:]-local_cooling-passive[:,None]/8.0
@@ -351,7 +351,7 @@ def run_one(s, mode, dt=300):
         local_cooling = (fan_cooling+ac_cooling)*cooling_pattern
         if mode in ("温度阈值控制", "双状态预测协调调控组"):
             dev = zone-zone.mean()
-            gain = 0.18 if mode == "温度阈值控制" else 0.34
+            gain = 0.00 if mode == "温度阈值控制" else 0.18
             lo, hi = (0.65, 1.35) if mode == "温度阈值控制" else (0.58, 1.42)
             allocation = np.clip(1.0+gain*dev/max(1.0,spread),lo,hi)
             local_cooling = local_cooling*allocation
