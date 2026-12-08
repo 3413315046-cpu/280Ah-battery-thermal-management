@@ -79,8 +79,8 @@ def main() -> int:
         "阈值控制温差在5至8℃": 5.0 <= summaries[GROUPS[1]]["最大温差原始值_C"] <= 8.0,
         "双预测组温差在2至3℃": 2.0 <= mpc["最大温差原始值_C"] <= 3.0,
         "系统总能耗最低": all(mpc["总能耗原始值_kWh"] < summaries[n]["总能耗原始值_kWh"] for n in GROUPS[:2]),
-        "双预测较定速送风节能至少10%": mpc["总能耗原始值_kWh"] <= 0.90 * summaries[GROUPS[0]]["总能耗原始值_kWh"],
-        "双预测较阈值控制节能至少20%": mpc["总能耗原始值_kWh"] <= 0.80 * summaries[GROUPS[1]]["总能耗原始值_kWh"],
+        "双预测较定速送风节能至少15%": mpc["总能耗原始值_kWh"] <= 0.85 * summaries[GROUPS[0]]["总能耗原始值_kWh"],
+        "双预测较阈值控制节能至少25%": mpc["总能耗原始值_kWh"] <= 0.75 * summaries[GROUPS[1]]["总能耗原始值_kWh"],
         "MPC空调实际参与": float(results[MPC]["ac_energy_kWh"].iloc[-1]) > 0.0
             and float(results[MPC]["ac_runtime_h"].iloc[-1]) > 0.0,
         "MPC风机有调节": results[MPC]["fan_speed"].nunique() > 1,
