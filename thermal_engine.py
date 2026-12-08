@@ -175,8 +175,10 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
         return _clip(fan), _clip(ac), _clip(valve)
 
     # Predict thermal demand before the current temperature reaches the limit.
-    fan_candidates = np.array([0.0,0.25,0.40,0.55,0.70,0.82,0.92,1.0])
-    valve_candidates = np.array([0.65,0.78,0.88,0.96,1.0])
+    # Finer actuator resolution reduces discretization loss in the MPC search.
+    # The 5%-step grid is still small enough for a 5-minute receding-horizon update.
+    fan_candidates = np.round(np.arange(0.0, 1.0001, 0.05), 3)
+    valve_candidates = np.round(np.arange(0.65, 1.0001, 0.05), 3)
     base_h = max(5.0,float(s.prediction_minutes))/60.0
     horizons = sorted(set([base_h,max(2.0*base_h,0.5),max(3.0*base_h,1.0)]))
     max_h = max(horizons)
@@ -191,7 +193,7 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     ac_enabled = (projected >= ac_start or
                   (old_ac > 0.02 and tmax >= ac_start-0.5) or
                   (gate_liquid >= 0.65 and projected >= ac_start-1.0))
-    ac_candidates = np.array([0.0,0.06,0.10,0.15,0.22,0.30,0.40,0.55,0.70,0.85,1.0])
+    ac_candidates = np.round(np.arange(0.025, 1.0001, 0.025), 3)
     if not ac_enabled or tmax < s.ac_setpoint:
         ac_candidates = np.array([0.0])
     else:
