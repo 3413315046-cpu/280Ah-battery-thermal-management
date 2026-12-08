@@ -177,8 +177,8 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     # Predict thermal demand before the current temperature reaches the limit.
     # Finer actuator resolution reduces discretization loss in the MPC search.
     # The 5%-step grid is still small enough for a 5-minute receding-horizon update.
-    fan_candidates = np.round(np.arange(0.0, 1.0001, 0.05), 3)
-    valve_candidates = np.round(np.arange(0.65, 1.0001, 0.05), 3)
+    fan_candidates = np.round(np.arange(0.0, 1.0001, 0.025), 3)
+    valve_candidates = np.round(np.arange(0.65, 1.0001, 0.025), 3)
     base_h = max(5.0,float(s.prediction_minutes))/60.0
     horizons = sorted(set([base_h,max(2.0*base_h,0.5),max(3.0*base_h,1.0)]))
     max_h = max(horizons)
@@ -219,7 +219,7 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     # mean temperature. The spread objective remains independently enforced.
     target_soft = max(s.ambient+2.5, s.target_t-2.5)
     mean_soft = max(s.ambient+2.2, s.target_t-5.4)
-    spread_soft = max(2.0,s.target_spread-0.5)
+    spread_soft = max(2.0,s.target_spread-0.2)
     heat_pattern = np.array([0.94,0.98,1.02,1.07,1.05,1.00,0.97,0.97])
     cooling_pattern = np.array([1.10,1.06,1.02,0.96,0.92,0.94,0.99,1.01])
     future_zone = np.repeat(z[None,:],len(F),axis=0)
