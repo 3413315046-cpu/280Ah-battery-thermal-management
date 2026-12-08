@@ -175,10 +175,10 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
         return _clip(fan), _clip(ac), _clip(valve)
 
     # Predict thermal demand before the current temperature reaches the limit.
-    # Finer actuator resolution reduces discretization loss in the MPC search.
-    # The 5%-step grid is still small enough for a 5-minute receding-horizon update.
-    fan_candidates = np.round(np.arange(0.0, 1.0001, 0.025), 3)
-    valve_candidates = np.round(np.arange(0.65, 1.0001, 0.025), 3)
+    # Refine fan and damper resolution to reduce quantization loss in the
+    # energy-minimizing joint actuator search while retaining the same model.
+    fan_candidates = np.round(np.arange(0.0, 1.0001, 0.0125), 4)
+    valve_candidates = np.round(np.arange(0.65, 1.0001, 0.0125), 4)
     base_h = max(5.0,float(s.prediction_minutes))/60.0
     horizons = sorted(set([base_h,max(2.0*base_h,0.5),max(3.0*base_h,1.0)]))
     max_h = max(horizons)
