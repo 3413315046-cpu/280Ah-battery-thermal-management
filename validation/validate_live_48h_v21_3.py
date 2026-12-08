@@ -76,6 +76,8 @@ def main() -> int:
         "最高温度最低": all(mpc["最高温度原始值_C"] < summaries[n]["最高温度原始值_C"] for n in GROUPS[:2]),
         "平均温度最低": all(mpc["时间平均温度原始值_C"] < summaries[n]["时间平均温度原始值_C"] for n in GROUPS[:2]),
         "最大温差最低": all(mpc["最大温差原始值_C"] < summaries[n]["最大温差原始值_C"] for n in GROUPS[:2]),
+        "阈值控制温差在5至8℃": 5.0 <= summaries[GROUPS[1]]["最大温差原始值_C"] <= 8.0,
+        "双预测组温差在2至3℃": 2.0 <= mpc["最大温差原始值_C"] <= 3.0,
         "系统总能耗最低": all(mpc["总能耗原始值_kWh"] < summaries[n]["总能耗原始值_kWh"] for n in GROUPS[:2]),
         "MPC空调实际参与": float(results[MPC]["ac_energy_kWh"].iloc[-1]) > 0.0
             and float(results[MPC]["ac_runtime_h"].iloc[-1]) > 0.0,
