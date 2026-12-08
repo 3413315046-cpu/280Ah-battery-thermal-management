@@ -292,14 +292,13 @@ def _control(mode, s, zone, pcm_h, hour, old_fan, old_ac, old_valve,
     # spread limits, do not spend AC energy for a negligible temperature gain.
     feasible = ((max_penalty <= 1e-10) & (mean_penalty <= 1e-10)
                 & (spread_penalty <= 1e-10))
-    feasible_no_ac = feasible & (A <= 1e-9)
-    feasible_any = feasible
-    if np.any(feasible_no_ac):
-        score = energy_cost + switching
-        best = int(np.argmin(np.where(feasible_no_ac,score,np.inf)))
-    elif np.any(feasible_any):
-        score = energy_cost + 2.5*ac_energy_cost + switching
-        best = int(np.argmin(np.where(feasible_any,score,np.inf)))
+    if np.any(feasible):
+        # Compare every thermally feasible fan / AC / damper combination on
+        # total electrical energy. Do not automatically prefer compressor-off:
+        # a modest AC contribution can sometimes replace disproportionately
+        # expensive high-speed fan operation.
+        score = energy_cost + 0.15*ac_energy_cost + switching
+        best = int(np.argmin(np.where(feasible,score,np.inf)))
     else:
         best = int(np.argmin(objective))
     return _clip(F[best]),_clip(A[best]),_clip(V[best])
