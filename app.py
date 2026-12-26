@@ -208,6 +208,121 @@ div[data-testid="stTabs"] button[role="tab"]:nth-of-type(5)::before{content:"⬡
 @media(max-width:1000px){.dash-grid:not(.four){grid-template-columns:repeat(3,minmax(0,1fr));}.dash-grid.four{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:700px){.dash-grid:not(.four){grid-template-columns:repeat(2,minmax(0,1fr));}.dash-tile{grid-template-columns:30px minmax(0,1fr);column-gap:6px;}.dash-value{font-size:19px}.hero h1{font-size:1.25rem}.hero .tech-icon{width:30px;height:30px}.dash-flow{justify-content:flex-start}.cabin-photo{max-height:none}}
 
+
+/* Primary navigation: individually framed, bevelled instrument-panel tabs.
+   Target accessible roles directly to survive Streamlit/BaseWeb DOM changes.
+   Nested analysis tabs are intentionally excluded. */
+:root { --nav-edge:#347da8; --nav-active:#61ddff; }
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) {
+  display:flex!important;
+  align-items:stretch!important;
+  gap:10px!important;
+  width:100%!important;
+  box-sizing:border-box!important;
+  margin:5px 0 13px!important;
+  padding:11px 12px!important;
+  border:1px solid #2c668d!important;
+  border-radius:13px!important;
+  background:linear-gradient(180deg,#0b243c 0%,#061426 100%)!important;
+  box-shadow:inset 0 1px 0 #95e4ff24,inset 0 -2px 0 #020b16,0 5px 15px #0005!important;
+  overflow-x:auto!important;
+  scrollbar-width:thin;
+  scrollbar-color:#24577b #091a30;
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"] {
+  flex:1 0 0!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:9px!important;
+  position:relative!important;
+  isolation:isolate;
+  min-width:0!important;
+  min-height:50px!important;
+  padding:9px 13px!important;
+  margin:0!important;
+  border:1px solid var(--nav-edge)!important;
+  border-radius:8px!important;
+  background:linear-gradient(155deg,#254e6f 0%,#12304d 30%,#091c32 78%)!important;
+  color:#cce4f6!important;
+  font-size:clamp(13px,1.05vw,17px)!important;
+  font-weight:700!important;
+  white-space:nowrap!important;
+  text-shadow:0 1px 2px #00111d!important;
+  box-shadow:inset 0 1px 0 #b5e8ff43,inset 0 -3px 0 #030e1f,0 3px 6px #0007!important;
+  transition:background .18s ease,border-color .18s ease,box-shadow .18s ease!important;
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"] :is(p,span) {
+  color:inherit!important;
+  font-size:inherit!important;
+  font-weight:inherit!important;
+  margin:0!important;
+  white-space:nowrap!important;
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]::before {
+  content:"◈";
+  display:inline-grid!important;
+  place-items:center!important;
+  flex:0 0 24px;
+  width:24px;
+  height:24px;
+  margin:0!important;
+  border-radius:6px;
+  color:#9de9ff;
+  font-size:20px!important;
+  line-height:1;
+  text-shadow:0 0 7px #55bcff,0 2px 1px #001525;
+  background:linear-gradient(150deg,#397da052,#06162a);
+  box-shadow:inset 0 1px 0 #a0eaff39,0 2px 4px #0006;
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]:nth-of-type(1)::before {content:"⌂";}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]:nth-of-type(2)::before {content:"▥";}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]:nth-of-type(3)::before {content:"◈";}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]:nth-of-type(4)::before {content:"▤";}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]:nth-of-type(5)::before {content:"⬡";}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]::after {
+  content:"";
+  pointer-events:none;
+  position:absolute;
+  left:12px; right:12px; bottom:3px;
+  height:1px;
+  background:linear-gradient(90deg,transparent,#6fc4f175,transparent);
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]:hover {
+  border-color:#70d6ff!important;
+  background:linear-gradient(150deg,#2a638c,#102c48)!important;
+  box-shadow:inset 0 1px #c3ecff66,0 0 10px #309ed040!important;
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"][aria-selected="true"] {
+  border:1px solid #65d9ff!important;
+  background:linear-gradient(150deg,#256f9d 0%,#125681 35%,#0a2a49 100%)!important;
+  color:#f3fdff!important;
+  font-weight:850!important;
+  box-shadow:inset 0 1px 0 #d1f8ff80,inset 0 -3px 0 #0b91bd,0 0 12px #39c4ff68,0 3px 8px #0008!important;
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"][aria-selected="true"]::after {
+  height:2px;
+  background:linear-gradient(90deg,transparent,#a8f6ff 25%,#49d5ff 75%,transparent);
+  box-shadow:0 0 7px #47dcff;
+}
+[role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]:focus-visible {
+  outline:2px solid #b4f0ff!important;
+  outline-offset:2px!important;
+}
+[data-baseweb="tab-highlight"]:not([role="tabpanel"] [data-baseweb="tab-highlight"]) {display:none!important;}
+[data-baseweb="tab-border"]:not([role="tabpanel"] [data-baseweb="tab-border"]) {display:none!important;}
+@media(max-width:1050px) {
+  [role="tablist"]:not([role="tabpanel"] [role="tablist"]) {gap:7px!important;padding:8px!important;}
+  [role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"] {flex:1 0 auto!important;min-width:max-content!important;padding:8px 10px!important;min-height:45px!important;font-size:13px!important;}
+}
+@media(max-width:600px) {
+  [role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"] {min-height:42px!important;padding:7px 10px!important;}
+  [role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"]::before {width:20px;height:20px;flex-basis:20px;font-size:16px!important;}
+}
+@media(prefers-reduced-motion:reduce) {
+  [role="tablist"]:not([role="tabpanel"] [role="tablist"]) > [role="tab"] {transition:none!important;}
+}
+
 </style>
 """, unsafe_allow_html=True)
 
