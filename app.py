@@ -147,6 +147,67 @@ div[data-testid="stPlotlyChart"]{border:0!important;background:transparent!impor
 @media(max-width:1100px){.dash-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.dash-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.block-container{padding:2.8rem .7rem 1rem!important}.dash-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero h1{font-size:1.3rem}.dash-tile{padding:9px}.dash-value{font-size:21px}.dash-label{font-size:12px}.dash-info dl div{font-size:12px}.dash-table{font-size:11px}div[data-testid="stTabs"] button[role="tab"]{font-size:12px;white-space:nowrap;flex:0 0 auto}}
 
+
+/* Industrial digital twin — luminous embossed pictograms and high contrast. */
+.stApp,[data-testid="stAppViewContainer"]{background:radial-gradient(ellipse at 52% 0%,#113960 0%,#06172a 38%,#030b17 92%)!important;}
+.block-container{max-width:1900px;padding:2.2rem 1.1rem 1.4rem!important;}
+.hero{padding:14px 14px 13px;position:relative;border-radius:14px;background:linear-gradient(110deg,#04162a 0%,#123d64 52%,#061b31 100%);border:1px solid #347ba1;box-shadow:0 5px 32px #1486d331,inset 0 1px 1px #7bd8ff50;}
+.hero:before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(130deg,transparent 12%,#3cc8ff12 12.3%,transparent 13%,transparent 87%,#3cc8ff12 87.3%,transparent 88%);}
+.hero h1{display:flex;align-items:center;justify-content:center;gap:12px;font-size:clamp(1.25rem,2.55vw,2.12rem);letter-spacing:.025em;line-height:1.2;}
+.hero p{font-size:.89rem;letter-spacing:.075em;color:#b9dcf0!important;}
+[data-testid="stVerticalBlockBorderWrapper"]{border-radius:13px!important;border-color:#265b81!important;background:linear-gradient(155deg,#102c46,#07192c 70%)!important;box-shadow:inset 0 1px #5aa7cf22,0 6px 22px #0006!important;}
+div[data-testid="stTabs"] [role="tablist"]{gap:7px;background:#061526;padding:4px 6px 7px;border-bottom:1px solid #235579;}
+div[data-testid="stTabs"] button[role="tab"]{min-height:40px;border-radius:8px;background:linear-gradient(150deg,#153654,#091a2e);box-shadow:inset 0 1px #4bbde71f,0 3px 8px #0005;}
+div[data-testid="stTabs"] button[aria-selected="true"]{background:linear-gradient(145deg,#155e91,#0a2c49)!important;border-color:#40b8ec;box-shadow:inset 0 1px #80daff75,0 0 17px #1f9fe53d!important;}
+div[data-testid="stTabs"] button[role="tab"]::before{display:inline-flex;align-items:center;justify-content:center;color:#7edfff;font-weight:850;text-shadow:0 0 9px #40d3fb,0 2px #073753;margin-right:6px;font-size:1.13em;}
+div[data-testid="stTabs"] button[role="tab"]:nth-of-type(1)::before{content:"⌂";}
+div[data-testid="stTabs"] button[role="tab"]:nth-of-type(2)::before{content:"▥";}
+div[data-testid="stTabs"] button[role="tab"]:nth-of-type(3)::before{content:"◈";}
+div[data-testid="stTabs"] button[role="tab"]:nth-of-type(4)::before{content:"▤";}
+div[data-testid="stTabs"] button[role="tab"]:nth-of-type(5)::before{content:"⬡";}
+.dash-title,.panel-title{font-size:.92rem;display:flex;align-items:center;gap:7px;color:#e3f4ff;}
+.dash-title::before{display:none;}
+.tech-icon{--hi:#b9f9ff;--mid:#36cefb;--lo:#006495;display:inline-grid;place-items:center;isolation:isolate;position:relative;vertical-align:middle;flex:0 0 auto;width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#26506a80,#0b203a);border:1px solid #52cbff35;box-shadow:inset 0 1px 2px #8deaff40,inset 0 -3px 5px #0004,0 3px 6px #0006;}
+.tech-icon i{font-style:normal;font-size:25px;line-height:1;display:block;color:var(--mid);background:linear-gradient(145deg,var(--hi),var(--mid) 42%,var(--lo) 85%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 1px 0 var(--hi)) drop-shadow(0 2px 1px #0009) drop-shadow(0 0 5px var(--mid));}
+.tech-icon.green{--hi:#dcffe1;--mid:#4bea84;--lo:#058a4a}
+.tech-icon.orange{--hi:#fff8bb;--mid:#ffb64e;--lo:#c74816}
+.tech-icon.purple{--hi:#eedfff;--mid:#b09aff;--lo:#5c43c7}
+.tech-icon.temp i{height:22px;width:9px;border:2px solid #a2f4ff;border-radius:7px;background:linear-gradient(90deg,#0d5d88,#32d2ff,#0e77ad);-webkit-text-fill-color:transparent;position:relative;transform:translateY(-2px);box-shadow:inset 1px 0 #d4faff;}
+.tech-icon.temp i:after{content:"";position:absolute;width:13px;height:13px;bottom:-6px;left:50%;transform:translateX(-50%);border:1px solid #a2f4ff;border-radius:50%;background:radial-gradient(circle at 33% 25%,#bdffff,#22c8f7 45%,#07588c 92%);}
+.tech-icon.drop i{width:20px;height:20px;transform:rotate(45deg);border-radius:1px 65% 65% 65%;background:radial-gradient(circle at 20% 22%,#b8ffff,#39c8f8 42%,#0e75ac 78%,#07516f);border:1px solid #79edff;}
+.tech-icon.energy i{width:17px;height:27px;clip-path:polygon(49% 0,95% 0,63% 38%,96% 38%,13% 100%,38% 59%,5% 59%);background:linear-gradient(140deg,#d4ffec,#4bea84,#078946);}
+.tech-icon.spread i{width:27px;height:24px;background:linear-gradient(150deg,#d7ffdf,#4bea84,#078946);clip-path:polygon(50% 0,100% 100%,0 100%,50% 0,50% 25%,19% 84%,81% 84%,50% 25%);}
+.tech-icon.small{width:25px;height:25px;border-radius:7px;}
+.tech-icon.small i{font-size:17px;}
+.tech-icon.brand{width:39px;height:39px;--hi:#d6fff2;--mid:#3df28d;--lo:#087f53;}
+.tech-icon.brand i{font-size:29px;}
+.dash-grid{gap:9px;}
+.dash-tile{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:8px;row-gap:2px;align-items:center;min-height:92px;padding:11px 9px;border-radius:12px;background:linear-gradient(140deg,#173e5b,#0a2035 72%);border:1px solid #2e6b91;box-shadow:inset 0 1px #78cef82f,0 4px 12px #0005;transition:border-color .18s,box-shadow .18s;}
+.dash-tile:hover{border-color:#54bde2;box-shadow:0 0 15px #1a9edf2e,inset 0 1px #9ae4ff65;}
+.dash-tile .tech-icon{grid-row:1/3;}
+.dash-tile.good{background:linear-gradient(135deg,#123a42,#0a252c);border-color:#2f8b81;}
+.dash-tile.warn{border-color:#ab7444;background:linear-gradient(135deg,#38313a,#132235)}
+.dash-label{font-size:clamp(11px,.9vw,14px);color:#cde8f8;line-height:1.25;}
+.dash-value{font-size:clamp(15px,1.4vw,25px);letter-spacing:-.035em;white-space:nowrap;line-height:1.2;text-shadow:0 1px 9px #62c9f421;}
+.dash-sub{grid-column:1/-1;font-size:11px;color:#87c4d9;margin-top:4px;line-height:1.35;}
+.dash-flow{font-size:12px;border-top:1px solid #2c5b7c;align-items:center;justify-content:space-around;padding:9px 4px;gap:6px;}
+.dash-flow b{display:inline-flex;gap:6px;align-items:center;}
+.dash-flow .sep{color:#47aaca;}
+.cabin-photo{display:block;width:100%;height:auto;max-height:385px;object-fit:contain;margin:0 auto;background:#061b31;border-radius:10px;}
+.cabin-photo.large{max-height:720px;}
+.dash-benefit{background:linear-gradient(140deg,#164b43,#082d32);border-color:#3b967c;box-shadow:inset 0 1px #56c8a93d,0 4px 14px #0006;border-radius:12px;}
+.dash-table td,.dash-table th{padding:7px 5px;}
+[data-testid="stForm"]{border:1px solid #2b658a;background:linear-gradient(150deg,#0d2942,#07192c);border-radius:13px;padding:12px 12px 10px;box-shadow:inset 0 1px #67c8ed22,0 5px 18px #0006;}
+[data-testid="stForm"] [data-testid="stWidgetLabel"] p{font-size:12px;color:#d5eafa!important;}
+[data-testid="stForm"] [data-testid="stNumberInput"] input{font-size:14px;font-variant-numeric:tabular-nums;}
+[data-testid="stFormSubmitButton"] button{background:linear-gradient(135deg,#1585b5,#126576);border:1px solid #51bfdd;color:white;box-shadow:inset 0 1px #a5eaff44,0 3px 12px #0bb5d536;font-weight:800;}
+.dash-config-head{display:flex;align-items:center;gap:7px;color:#e5f4ff;font-size:14px;font-weight:780;margin:1px 0 2px;padding-bottom:5px;border-bottom:1px solid #2a5774;}
+.dash-config-note{color:#a9cfe5;font-size:11px;line-height:1.45;}
+.dash-state{margin-left:auto;float:none;color:#9df1b8;}
+@media(max-width:1450px){.dash-grid:not(.four){grid-template-columns:repeat(3,minmax(0,1fr));}.dash-tile{min-height:82px}}
+@media(max-width:1000px){.dash-grid:not(.four){grid-template-columns:repeat(3,minmax(0,1fr));}.dash-grid.four{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:700px){.dash-grid:not(.four){grid-template-columns:repeat(2,minmax(0,1fr));}.dash-tile{grid-template-columns:30px minmax(0,1fr);column-gap:6px;}.dash-value{font-size:19px}.hero h1{font-size:1.25rem}.hero .tech-icon{width:30px;height:30px}.dash-flow{justify-content:flex-start}.cabin-photo{max-height:none}}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -228,46 +289,68 @@ def zone_heatmap(df):
                       xaxis_title="仿真时间（h）",yaxis_title="等效热区")
     return dark_chart(fig,360,False)
 
-@st.cache_data(show_spinner=False)
-def calculate(settings, version="v22_8_fine_energy_search"):
-    return run_all(settings, dt=300)
+ICON_SYMBOLS = {
+    "brand":"▣","temp":"","spread":"","drop":"","energy":"",
+    "heat":"♨","fan":"✣","snow":"❄","valve":"◈","air":"≋",
+    "config":"⚙","settings":"≡","clock":"◷","chart":"▥","cube":"⬡",
+    "chip":"▧","layers":"◈","check":"✓","control":"◉",
+}
+ICON_COLORS = {"energy":"green","spread":"green","heat":"orange","layers":"purple","check":"green"}
 
-st.markdown("""
+def tech_icon(kind, small=False):
+    return f'<span class="tech-icon {kind} {ICON_COLORS.get(kind,"")} {"small" if small else ""}" aria-hidden="true"><i>{ICON_SYMBOLS[kind]}</i></span>'
+
+def cabin_photo(large=False):
+    # Exact user-supplied WebP, kept as an encoded repository asset.
+    image_path = Path(__file__).resolve().parent / "assets" / "cabin_reference.b64"
+    encoded = image_path.read_text(encoding="ascii").strip()
+    st.markdown(f'<img class="cabin-photo {"large" if large else ""}" src="data:image/webp;base64,{encoded}" alt="储能电池舱真实设计效果图，蓝色送风管、橙色回风管">', unsafe_allow_html=True)
+
+@st.cache_data(show_spinner=False)
+def calculate(settings, version="v22_8_fine_energy_search_ui2"):
+    return run_all(settings, dt=settings.update_minutes * 60)
+
+st.markdown(f"""
 <div class="hero">
-  <h1>🔋 储能电池舱双状态预测与智能协同调控平台</h1>
+  <h1>{tech_icon("brand")} 储能电池舱双状态预测与智能协同调控平台</h1>
   <p>WT-CPCM　 |　 双状态预测　 |　 MPC协同控制　 |　 通风优化</p>
 </div>
 """, unsafe_allow_html=True)
 
-st.sidebar.markdown("### 仿真工况与控制参数")
-p1,p2,p3 = st.sidebar,st.sidebar,st.sidebar
+home,prediction,control,compare,cad192 = st.tabs(["综合总览","双状态预测","MPC协同控制","三组工况性能对比","三维模型与CAD"])
 
-with p1:
-    with st.container(border=True):
-        st.markdown('<div class="panel-title">运行工况 / OPERATING CONDITION</div>',unsafe_allow_html=True)
-        ambient = st.slider("环境温度（℃）",15,45,30,1,key="ambient")
-        initial = st.slider("电池初始温度（℃）",15,45,30,1,key="initial")
-        rate = st.slider("等效热负荷倍率",0.50,1.80,1.15,0.05,key="rate")
-        duration = st.slider("仿真运行时长（h）",1,48,48,1,key="duration")
-        profile = st.selectbox("电池负荷时序",["完整充放电循环","恒定放电","间歇运行"],key="profile")
-
-with p2:
-    with st.container(border=True):
-        st.markdown('<div class="panel-title">设备配置 / EQUIPMENT CONFIGURATION</div>',unsafe_allow_html=True)
-        fan_type = st.selectbox("舱级风机",list(FAN_DB.keys()),key="fan_type")
-        fans = st.number_input("风机数量",1,16,4,1,key="fans")
-        ac_type = st.selectbox("空调机组",list(AC_DB.keys()),key="ac_type")
-        fixed_speed = st.slider("定速送风风机转速比例",0.20,1.00,0.95,0.05,key="fixed_speed")
-        fixed_valve_pct = st.slider("定速送风风阀开度（%）",20,100,50,5,key="fixed_valve")
-        fixed_ac_pct = st.slider("定速送风空调负荷比例（%）",5,100,11,1,key="fixed_ac")
-
-with p3:
-    with st.container(border=True):
-        st.markdown('<div class="panel-title">运行目标 / CONTROL OBJECTIVES</div>',unsafe_allow_html=True)
-        target_t = st.slider("电池最高温度目标（℃）",32,45,38,1,key="target_t")
-        target_spread = st.slider("八区温差目标（℃）",1.0,5.0,3.0,0.1,key="target_spread")
-        prediction_minutes = st.slider("MPC预测时域（min）",10,60,20,5,key="prediction_minutes")
-        st.markdown('<div class="strategy-text">控制器每5 min滚动更新；预测未来电池温度与PCM焓/液相状态，联合优化风机转速、风阀开度和空调负荷。</div>',unsafe_allow_html=True)
+# Actual input widgets on the dashboard, rather than a duplicate read-only summary.
+with home:
+    config_col,main_col = st.columns([1.23,5.0],gap="small")
+    with config_col:
+        with st.form("dashboard_simulation_parameters"):
+            st.markdown(f'<div class="dash-config-head">{tech_icon("control",True)} 运行工况</div>',unsafe_allow_html=True)
+            c1,c2 = st.columns(2,gap="small")
+            with c1:
+                ambient = st.number_input("环境温度（℃）",15,45,30,1,key="ambient")
+                rate = st.number_input("热负荷倍率",0.50,1.80,1.15,0.05,key="rate",format="%.2f")
+            with c2:
+                initial = st.number_input("初始温度（℃）",15,45,30,1,key="initial")
+                duration = st.number_input("仿真时长（h）",1,48,48,1,key="duration")
+            profile = st.selectbox("电池负荷时序",["完整充放电循环","恒定放电","间歇运行"],key="profile")
+            st.markdown(f'<div class="dash-config-head">{tech_icon("config",True)} 设备配置</div>',unsafe_allow_html=True)
+            fan_type = st.selectbox("舱级风机",list(FAN_DB.keys()),key="fan_type")
+            fans = st.number_input("风机数量",1,16,4,1,key="fans")
+            ac_type = st.selectbox("空调机组",list(AC_DB.keys()),key="ac_type")
+            st.markdown(f'<div class="dash-config-head">{tech_icon("settings",True)} 控制参数</div>',unsafe_allow_html=True)
+            c1,c2 = st.columns(2,gap="small")
+            with c1:
+                prediction_minutes = st.selectbox("预测时域（min）",[10,15,20,25,30,35,40,45,50,55,60],index=2,key="prediction_minutes")
+                target_t = st.number_input("温度目标（℃）",32,45,38,1,key="target_t")
+            with c2:
+                update_minutes = st.selectbox("滚动步长（min）",[5,10,15],key="update_minutes")
+                target_spread = st.number_input("温差目标（℃）",1.0,5.0,3.0,0.1,key="target_spread",format="%.1f")
+            with st.expander("定速送风对照参数"):
+                fixed_speed = st.slider("风机转速比例",0.20,1.00,0.95,0.05,key="fixed_speed")
+                fixed_valve_pct = st.slider("风阀开度（%）",20,100,50,5,key="fixed_valve")
+                fixed_ac_pct = st.slider("空调负荷（%）",5,100,11,1,key="fixed_ac")
+            st.form_submit_button("运行仿真",use_container_width=True,type="primary")
+            st.markdown('<div class="dash-config-note">修改参数后点击运行；全部指标、曲线和CSV使用同一轮计算结果。调整步长会同时改变积分时间分辨率。</div>',unsafe_allow_html=True)
 
 settings = Settings(
     ambient=float(ambient), initial=float(initial), rate=float(rate),
@@ -276,8 +359,13 @@ settings = Settings(
     fixed_speed=float(fixed_speed), fixed_valve=float(fixed_valve_pct/100),
     fixed_ac_fraction=float(fixed_ac_pct/100),
     target_t=float(target_t), target_spread=float(target_spread),
-    prediction_minutes=int(prediction_minutes),
+    prediction_minutes=int(prediction_minutes), update_minutes=int(update_minutes),
 )
+
+if settings.prediction_minutes < settings.update_minutes:
+    with config_col:
+        st.error("预测时域不能小于滚动步长，请调整后重新运行。")
+    st.stop()
 
 with st.spinner("正在运行三组同工况仿真与双状态预测……"):
     results = calculate(settings)
@@ -304,7 +392,7 @@ comparison_checks = {
     "系统总能耗最低": mpc["系统总能耗（kWh）"] < min(fixed["系统总能耗（kWh）"], threshold["系统总能耗（kWh）"]),
 }
 
-home,prediction,control,compare,cad192 = st.tabs(["综合总览","双状态预测","MPC协同控制","三组工况性能对比","三维模型与CAD"])
+
 
 
 def dash_panel(title, rows):
@@ -312,10 +400,11 @@ def dash_panel(title, rows):
     st.markdown(f'<div class="dash-info"><div class="dash-title">{escape(title)}</div><dl>{content}</dl></div>', unsafe_allow_html=True)
 
 def dash_tiles(items, four=False):
+    kinds = ("fan","snow","valve","air") if four else ("temp","temp","spread","drop","heat","energy")
     cards = "".join(
-        f'<div class="dash-tile {tone}"><div class="dash-label">{escape(label)}</div>'
+        f'<div class="dash-tile {tone}">{tech_icon(kind)}<div class="dash-label">{escape(label)}</div>'
         f'<div class="dash-value">{escape(value)}</div><div class="dash-sub">{escape(sub)}</div></div>'
-        for label,value,sub,tone in items
+        for (label,value,sub,tone),kind in zip(items,kinds)
     )
     st.markdown(f'<div class="dash-grid{" four" if four else ""}">{cards}</div>', unsafe_allow_html=True)
 
@@ -389,30 +478,21 @@ def overview_table():
     st.markdown(html+"</tbody></table>",unsafe_allow_html=True)
 
 with home:
-    config_col,main_col = st.columns([1.08,5.35],gap="small")
-    with config_col:
-        dash_panel("运行工况",[("环境温度",f"{ambient} ℃"),("电池初始温度",f"{initial} ℃"),
-            ("等效热负荷倍率",f"{rate:.2f}"),("仿真运行时长",f"{duration} h"),("电池负荷时序",profile)])
-        dash_panel("设备配置",[("舱级风机",fan_type),("风机数量",fans),("空调机组",ac_type)])
-        dash_panel("控制参数",[("预测时域",f"{prediction_minutes} min"),("滚动步长","5 min"),
-            ("温度目标",f"{target_t:.1f} ℃"),("最大温差",f"{target_spread:.1f} ℃")])
-        st.caption("展开左侧设置栏可修改仿真工况及设备参数。")
     with main_col:
         with st.container(border=True):
-            st.markdown('<div class="dash-title">双状态预测核心指标（当前仿真结果）<span class="dash-state">● 仿真完成</span></div>',unsafe_allow_html=True)
+            st.markdown(f'<div class="dash-title">{tech_icon("chart",True)} 双状态预测核心指标（当前仿真结果）<span class="dash-state">● 仿真完成</span></div>',unsafe_allow_html=True)
             dash_tiles([
-                ("预测最高温度",f'{mpc["电池最高温度（℃）"]:.2f} ℃',f"目标 ≤ {target_t:.1f} ℃","good" if mpc["电池最高温度（℃）"]<=target_t else "warn"),
-                ("预测平均温度",f'{mpc["平均电池温度（℃）"]:.2f} ℃',"全时域平均值",""),
-                ("预测最大温差",f'{mpc["八区最大温差（℃）"]:.2f} ℃',f"目标 ≤ {target_spread:.1f} ℃","good" if mpc["八区最大温差（℃）"]<=target_spread else "warn"),
+                ("仿真最高温度",f'{mpc["电池最高温度（℃）"]:.2f} ℃',f"目标 ≤ {target_t:.1f} ℃","good" if mpc["电池最高温度（℃）"]<=target_t else "warn"),
+                ("仿真平均温度",f'{mpc["平均电池温度（℃）"]:.2f} ℃',"全时域平均值",""),
+                ("仿真最大温差",f'{mpc["八区最大温差（℃）"]:.2f} ℃',f"目标 ≤ {target_spread:.1f} ℃","good" if mpc["八区最大温差（℃）"]<=target_spread else "warn"),
                 ("PCM末端液相率",f'{mpc["PCM末端液相率（%）"]:.1f} %',"相变进程",""),
                 ("PCM剩余储热能力",f'{mpc["PCM剩余储热能力（MJ）"]:.2f} MJ',"剩余潜热",""),
                 ("系统总能耗",f'{mpc["系统总能耗（kWh）"]:.2f} kWh',f"较定速节能 {saving_fixed:.1f}%","good" if saving_fixed>0 else "warn")])
         model_col,trend_col=st.columns(2,gap="small")
         with model_col:
             with st.container(border=True):
-                st.markdown('<div class="dash-title">电池舱三维结构示意　<span style="font-size:11px;color:#5bd0ff;">● 送风</span>　<span style="font-size:11px;color:#ffb45c;">● 回风</span></div>',unsafe_allow_html=True)
-                st.plotly_chart(cabin_view(),use_container_width=True,theme=None,key="overview_cabin",config={"displayModeBar":False})
-                st.markdown('<div class="dash-flow"><b>风域重构</b> → <b>WT-CPCM</b> → <b>双状态预测</b> → <b>MPC协同控制</b></div><div class="dash-note">2列×4柜布局 · 可拖动旋转 · 非原始CAD模型</div>',unsafe_allow_html=True)
+                cabin_photo()
+                st.markdown(f'<div class="dash-flow"><b>{tech_icon("air",True)} 风域重构</b><span class="sep">›</span><b>{tech_icon("layers",True)} WT-CPCM</b><span class="sep">›</span><b>{tech_icon("chart",True)} 双状态预测</b><span class="sep">›</span><b>{tech_icon("chip",True)} MPC协同控制</b></div><div class="dash-note">设计效果图 · 2列×4柜布局 · 非实时温度云图</div>',unsafe_allow_html=True)
         with trend_col:
             with st.container(border=True):
                 fig=go.Figure()
@@ -425,27 +505,26 @@ with home:
                 fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.PCM_remaining_MJ,name="剩余储热",yaxis="y2",line=dict(color="#48d9c6",width=1.8)))
                 fig.update_layout(yaxis_title="温度 (℃)",yaxis2=dict(overlaying="y",side="right",title=dict(text="储热 (MJ)",font=dict(color="#48d9c6",size=10)),tickfont=dict(color="#48d9c6",size=10),showgrid=False))
                 st.plotly_chart(compact_trend(fig,"PCM 状态趋势"),use_container_width=True,theme=None,key="overview_pcm",config={"displayModeBar":False})
-    control_col,compare_col,benefit_col=st.columns([3.25,2.3,.86],gap="small")
-    with control_col:
         with st.container(border=True):
-            st.markdown('<div class="dash-title">MPC末端控制决策与设备响应</div>',unsafe_allow_html=True)
+            st.markdown(f'<div class="dash-title">{tech_icon("chip",True)} MPC末端控制决策与设备响应</div>',unsafe_allow_html=True)
             dash_tiles([
                 ("风机转速指令",f'{last["fan_speed"]*100:.1f} %',f'累计用电 {last["fan_energy_kWh"]:.2f} kWh',""),
                 ("空调负荷指令",f'{last["ac_fraction"]*100:.1f} %',f'累计用电 {last["ac_energy_kWh"]:.2f} kWh',""),
                 ("风阀开度指令",f'{last["valve_pct"]:.1f} %',"末端控制开度",""),
                 ("末端总风量",f'{last["airflow_m3h"]:.0f} m³/h',f'累计运行 {last["fan_runtime_h"]:.2f} h',"")],four=True)
-            st.markdown(f'<div class="dash-note">{"● 本轮温度与温差目标均达成" if mpc_pass else "● 本轮尚未同时满足温控目标"}　 |　 仿真周期 5 min</div>',unsafe_allow_html=True)
-    with compare_col:
-        with st.container(border=True):
-            st.markdown('<div class="dash-title">双状态预测协同调控的综合对比</div>',unsafe_allow_html=True)
-            overview_table()
-    with benefit_col:
-        spread_save=(threshold["八区最大温差（℃）"]-mpc["八区最大温差（℃）"])/max(1e-9,threshold["八区最大温差（℃）"])*100
-        for value,label in [(spread_save,"区域最大温差"),(saving_threshold,"系统总能耗")]:
-            direction="↓" if value>=0 else "↑"
-            action="降低" if value>=0 else "增加"
-            st.markdown(f'<div class="dash-benefit{' negative' if value<0 else ''}"><div class="dash-value">{direction} {abs(value):.1f}%</div><div class="dash-label">{label}{action}</div><div class="dash-sub">相对温度阈值控制</div></div>',unsafe_allow_html=True)
-    st.caption("当前显示为八区降阶模型仿真计算值，非实测或CFD结果。三维结构为设备布局示意。")
+            st.markdown(f'<div class="dash-note">{"● 本轮温度与温差目标均达成" if mpc_pass else "● 本轮尚未同时满足温控目标"}　 |　 仿真周期 {update_minutes} min</div>',unsafe_allow_html=True)
+        compare_col,benefit_col=st.columns([3.5,1.1],gap="small")
+        with compare_col:
+            with st.container(border=True):
+                st.markdown(f'<div class="dash-title">{tech_icon("chart",True)} 双状态预测协同调控的综合对比</div>',unsafe_allow_html=True)
+                overview_table()
+        with benefit_col:
+            spread_save=(threshold["八区最大温差（℃）"]-mpc["八区最大温差（℃）"])/max(1e-9,threshold["八区最大温差（℃）"])*100
+            for value,label in [(spread_save,"区域最大温差"),(saving_threshold,"系统总能耗")]:
+                direction="↓" if value>=0 else "↑"
+                action="降低" if value>=0 else "增加"
+                st.markdown(f'<div class="dash-benefit{' negative' if value<0 else ''}"><div class="dash-value">{direction} {abs(value):.1f}%</div><div class="dash-label">{label}{action}</div><div class="dash-sub">相对温度阈值控制</div></div>',unsafe_allow_html=True)
+        st.caption("当前显示为八区降阶模型仿真计算值，非实测或CFD结果。电池舱图为用户提供的设计效果图。")
 
 
 with prediction:
@@ -462,9 +541,9 @@ with prediction:
 
     k1,k2,k3,k4,k5,k6 = st.columns(6,gap="small")
     with k1:
-        metric_card("预测最高温度",f'{mpc["电池最高温度（℃）"]:.2f} ℃',f'目标 ≤ {target_t:.1f} ℃',"good" if mpc["电池最高温度（℃）"]<=target_t else "warn")
+        metric_card("仿真最高温度",f'{mpc["电池最高温度（℃）"]:.2f} ℃',f'目标 ≤ {target_t:.1f} ℃',"good" if mpc["电池最高温度（℃）"]<=target_t else "warn")
     with k2:
-        metric_card("预测平均温度",f'{mpc["平均电池温度（℃）"]:.2f} ℃',"全时域平均值")
+        metric_card("仿真平均温度",f'{mpc["平均电池温度（℃）"]:.2f} ℃',"全时域平均值")
     with k3:
         metric_card("八区最大温差",f'{mpc["八区最大温差（℃）"]:.2f} ℃',f'目标 ≤ {target_spread:.1f} ℃',"good" if mpc["八区最大温差（℃）"]<=target_spread else "warn")
     with k4:
@@ -555,7 +634,7 @@ with control:
         st.markdown("""
         - **定速送风：** 风机按固定转速运行，风阀保持固定开度；空调按固定负荷和温度回差启停，不进行预测优化。
         - **温度阈值控制：** 根据当前最高温度分档调节风机与空调，并依据当前八区温差调整风阀开度；利用当前分区温度反馈修正冷量分配，不预测未来状态。
-        - **双状态预测协调调控组：** 每5 min滚动预测八区电池温度与PCM焓/液相状态，联合搜索风机转速、风阀开度和空调负荷；优先压低最高温度、平均温度和温差，再在满足热约束的候选动作中优化系统能耗。
+        - **双状态预测协调调控组：** 按设定滚动周期预测八区电池温度与PCM焓/液相状态，联合搜索风机转速、风阀开度和空调负荷；优先压低最高温度、平均温度和温差，再在满足热约束的候选动作中优化系统能耗。
         """)
     st.caption("本页面结果为降阶热网络模型计算值，不是电池实测结果或Fluent CFD验证结果。模型参数仍需通过实验、设备曲线和实物边界条件进一步标定。")
 
@@ -642,7 +721,7 @@ with compare:
         st.download_button(
             "下载三组评价指标 CSV",
             table.to_csv(encoding="utf-8-sig").encode("utf-8-sig"),
-            file_name="thermal_management_summary_v21_3.csv",
+            file_name="thermal_management_summary_v22_8.csv",
             mime="text/csv",use_container_width=True
         )
     with right:
@@ -650,15 +729,18 @@ with compare:
         st.download_button(
             "下载全时序仿真数据 CSV",
             all_df.to_csv(index=False).encode("utf-8-sig"),
-            file_name="thermal_management_timeseries_v21_3.csv",
+            file_name="thermal_management_timeseries_v22_8.csv",
             mime="text/csv",use_container_width=True
         )
 
 
 with cad192:
-    st.markdown('<div class="section-head">储能电池舱三维结构示意</div>',unsafe_allow_html=True)
-    st.plotly_chart(cabin_view(),use_container_width=True,theme=None,key="cad_cabin")
-    st.caption("按2列×4柜结构绘制的交互示意模型，非原始GLB/CAD几何文件。")
+    st.markdown('<div class="section-head">储能电池舱三维设计效果图</div>',unsafe_allow_html=True)
+    cabin_photo(large=True)
+    st.caption("用户提供的三维设计效果图（静态），不代表实时仿真温度。")
+    with st.expander("查看可旋转的简化结构示意"):
+        st.plotly_chart(cabin_view(),use_container_width=True,theme=None,key="cad_cabin")
+        st.caption("按2列×4柜结构绘制的交互示意模型，非原始GLB/CAD几何文件。")
     cad_root = Path(__file__).resolve().parent / "models" / "cad192"
     try:
         topology, pcm_model = load_cad_assets(cad_root)
