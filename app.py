@@ -520,7 +520,22 @@ import base64, gzip, io
 import thermal_engine
 
 
-home,prediction,control,compare,cad192 = st.tabs(["综合总览","双状态预测","MPC协同控制","三组工况性能对比","三维模型与CAD"],key="primary_pages",on_change="rerun")
+# Only allow known, bounded initial values from the lightweight dashboard.
+pages=["综合总览","双状态预测","MPC协同控制","三组工况性能对比","三维模型与CAD"]
+def bounded(name, default, minimum, maximum, step=1):
+    try:
+        v=float(st.query_params.get(name,default))
+        if minimum<=v<=maximum and abs((v-minimum)/step-round((v-minimum)/step))<1e-7:
+            return type(default)(v)
+    except (TypeError,ValueError,OverflowError):
+        pass
+    return default
+
+def selected(name,options,default=0):
+    value=st.query_params.get(name)
+    return options.index(value) if value in options else default
+
+home,prediction,control,compare,cad192=st.tabs(pages,default=pages[bounded("page",0,0,4)],key="primary_pages",on_change="rerun")
 
 # Actual input widgets on the dashboard, rather than a duplicate read-only summary.
 with home:
@@ -530,24 +545,24 @@ with home:
             st.markdown(f'<div class="dash-config-head">{tech_icon("control",True)} 运行工况</div>',unsafe_allow_html=True)
             c1,c2 = st.columns(2,gap="small")
             with c1:
-                ambient = st.number_input("环境温度（℃）",15,45,30,1,key="ambient")
-                rate = st.number_input("热负荷倍率",0.50,1.80,1.15,0.05,key="rate",format="%.2f")
+                ambient = st.number_input("环境温度（℃）",15,45,bounded("ambient",30,15,45,1),1,key="ambient")
+                rate = st.number_input("热负荷倍率",0.50,1.80,bounded("rate",1.15,0.50,1.80,0.05),0.05,key="rate",format="%.2f")
             with c2:
-                initial = st.number_input("初始温度（℃）",15,45,30,1,key="initial")
-                duration = st.number_input("仿真时长（h）",1,48,48,1,key="duration")
-            profile = st.selectbox("电池负荷时序",["完整充放电循环","恒定放电","间歇运行"],key="profile")
+                initial = st.number_input("初始温度（℃）",15,45,bounded("initial",30,15,45,1),1,key="initial")
+                duration = st.number_input("仿真时长（h）",1,48,bounded("duration",48,1,48,1),1,key="duration")
+            profile = st.selectbox("电池负荷时序",["完整充放电循环","恒定放电","间歇运行"],index=selected("profile",["完整充放电循环","恒定放电","间歇运行"]),key="profile")
             st.markdown(f'<div class="dash-config-head">{tech_icon("config",True)} 设备配置</div>',unsafe_allow_html=True)
-            fan_type = st.selectbox("舱级风机",list(FAN_DB.keys()),key="fan_type")
-            fans = st.number_input("风机数量",1,16,4,1,key="fans")
-            ac_type = st.selectbox("空调机组",list(AC_DB.keys()),key="ac_type")
+            fan_type = st.selectbox("舱级风机",list(FAN_DB.keys()),index=selected("fan_type",list(FAN_DB.keys())),key="fan_type")
+            fans = st.number_input("风机数量",1,16,bounded("fans",4,1,16,1),1,key="fans")
+            ac_type = st.selectbox("空调机组",list(AC_DB.keys()),index=selected("ac_type",list(AC_DB.keys())),key="ac_type")
             st.markdown(f'<div class="dash-config-head">{tech_icon("settings",True)} 控制参数</div>',unsafe_allow_html=True)
             c1,c2 = st.columns(2,gap="small")
             with c1:
-                prediction_minutes = st.selectbox("预测时域（min）",[10,15,20,25,30,35,40,45,50,55,60],index=2,key="prediction_minutes")
-                target_t = st.number_input("温度目标（℃）",32,45,38,1,key="target_t")
+                prediction_minutes = st.selectbox("预测时域（min）",[10,15,20,25,30,35,40,45,50,55,60],index=(bounded("prediction_minutes",20,10,60,5)-10)//5,key="prediction_minutes")
+                target_t = st.number_input("温度目标（℃）",32,45,bounded("target_t",38,32,45,1),1,key="target_t")
             with c2:
-                update_minutes = st.selectbox("滚动步长（min）",[5,10,15],key="update_minutes")
-                target_spread = st.number_input("温差目标（℃）",1.0,5.0,3.0,0.1,key="target_spread",format="%.1f")
+                update_minutes = st.selectbox("滚动步长（min）",[5,10,15],index=bounded("update_minutes",5,5,15,5)//5-1,key="update_minutes")
+                target_spread = st.number_input("温差目标（℃）",1.0,5.0,bounded("target_spread",3.0,1.0,5.0,0.1),0.1,key="target_spread",format="%.1f")
             with st.popover("定速送风对照参数",width="stretch"):
                 fixed_speed = st.slider("风机转速比例",0.20,1.00,0.95,0.05,key="fixed_speed")
                 fixed_valve_pct = st.slider("风阀开度（%）",20,100,50,5,key="fixed_valve")
