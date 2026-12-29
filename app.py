@@ -626,42 +626,16 @@ def dash_tiles(items, four=False):
     )
     st.markdown(f'<div class="dash-grid{" four" if four else ""}">{cards}</div>', unsafe_allow_html=True)
 
-def overview_curves(df):
-    # Small native vector plots keep the overview independent of Plotly JS.
-    import math
-    def plot(title, series):
-        out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 550 181" width="100%" role="img" aria-label="{title}" style="display:block;font:12px sans-serif;fill:#cde6fa"><text x="8" y="19" style="font-size:15px;font-weight:bold">{title}</text>']
-        lo=math.floor(min(df[c].min() for c,_,_,right in series if not right))
-        hi=max(lo+1,math.ceil(max(df[c].max() for c,_,_,right in series if not right)))
-        end=df.time_h.iloc[-1]
-        x=lambda t:44+458*t/end
-        for j in range(5):
-            y=145-25*j
-            out.append(f'<path d="M44 {y}H502" stroke="#203d55"/><text x="40" y="{y+4}" text-anchor="end">{lo+(hi-lo)*j/4:g}</text>')
-        for j in range(7):
-            t=df.time_h.iloc[-1]*j/6
-            out.append(f'<text x="{x(t):.1f}" y="162" text-anchor="middle">{t:.2g}</text>')
-        out.append('<text x="274" y="179" text-anchor="middle">仿真时间（h）</text>')
-        for i,(col,label,color,right) in enumerate(series):
-            xx=548-104*(len(series)-i)
-            out.append(f'<path d="M{xx} 15h13" stroke="{color}" stroke-width="2"/><text x="{xx+16}" y="19">{label}</text>')
-            low,high=lo,hi
-            if right:
-                low=0
-                high=max(1,math.ceil(df[col].max()))
-                for j in range(5):
-                    out.append(f'<text x="507" y="{149-25*j}" fill="{color}">{high*j/4:g}</text>')
-            points=" ".join(f"{x(t):.1f},{145-100*(v-low)/(high-low):.2f}" for t,v in zip(df.time_h,df[col]))
-            out.append(f'<polyline fill="none" stroke="{color}" stroke-width="1.7" points="{points}"/>')
-        # Browser-native hover targets for representative timestamps.
-        step=458/len(df)*max(1,len(df)//96)
-        for k,t in enumerate(df.time_h):
-            if k % max(1,len(df)//96): continue
-            info=" · ".join(f"{label} {df[col].iat[k]:.2f}" for col,label,_,_ in series)
-            out.append(f'<rect x="{x(t)-step/2:.2f}" y="40" width="{step:.2f}" height="110" fill="transparent"><title>{t:.2f} h · {info}</title></rect>')
-        out.append('</svg>')
-        return "".join(out)
-    return '<div class="overview-curves">'+plot("电池温度分布 (℃)",[("Tmax_C","最高温度","#ffc181",False),("Tmean_C","平均温度","#60bdff",False),("Tmin_C","最低温度","#54dbc8",False)])+plot("PCM 状态趋势",[("PCM_T_C","等效温度 ℃","#c2a0ff",False),("PCM_remaining_MJ","剩余储热 MJ","#48d9c6",True)])+'</div>'
+def compact_trend(fig, title, height=199):
+    dark_chart(fig, height, True)
+    fig.update_layout(title=dict(text=title,x=.015,y=.98,font=dict(size=13,color="#e5f6ff")),
+                      margin=dict(l=45,r=42,t=52,b=30),
+                      legend=dict(orientation="h",x=1,xanchor="right",y=1.05,yanchor="bottom",
+                                  font=dict(size=10,color="#bbd8eb")),
+                      xaxis_title="仿真时间 (h)", font=dict(size=10,color="#d7e7f4"))
+    fig.update_xaxes(title_standoff=3,nticks=10)
+    fig.update_yaxes(title_standoff=3,nticks=5)
+    return fig
 
 def cabin_view():
     # Interactive equipment layout schematic in metres; not an imported CAD mesh.
@@ -739,7 +713,17 @@ if home.open:
                 st.markdown(f'<div class="dash-flow"><b>{tech_icon("air",True)} 优化配风</b><span class="sep">›</span><b>{tech_icon("layers",True)} WT-CPCM</b><span class="sep">›</span><b>{tech_icon("chart",True)} 双状态预测</b><span class="sep">›</span><b>{tech_icon("chip",True)} MPC协同控制</b></div>',unsafe_allow_html=True)
         with trend_col:
             with st.container(border=True):
-                st.html(overview_curves(mpc_df))
+                import plotly.graph_objects as go
+                fig=go.Figure()
+                for col,label,color in [("Tmax_C","最高温度","#ffc181"),("Tmean_C","平均温度","#60bdff"),("Tmin_C","最低温度","#54dbc8")]:
+                    fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df[col],name=label,mode="lines",line=dict(color=color,width=1.6)))
+                fig.update_yaxes(title_text="温度 (℃)")
+                st.plotly_chart(compact_trend(fig,"电池温度分布"),width="stretch",theme=None,key="overview_temp",config={"displayModeBar":False})
+                fig=go.Figure()
+                fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.PCM_T_C,name="等效温度",line=dict(color="#c2a0ff",width=1.8)))
+                fig.add_trace(go.Scatter(x=mpc_df.time_h,y=mpc_df.PCM_remaining_MJ,name="剩余储热",yaxis="y2",line=dict(color="#48d9c6",width=1.8)))
+                fig.update_layout(yaxis_title="温度 (℃)",yaxis2=dict(overlaying="y",side="right",title=dict(text="储热 (MJ)",font=dict(color="#48d9c6",size=10)),tickfont=dict(color="#48d9c6",size=10),showgrid=False))
+                st.plotly_chart(compact_trend(fig,"PCM 状态趋势"),width="stretch",theme=None,key="overview_pcm",config={"displayModeBar":False})
     with home:
         control_col,compare_col,benefit_col=st.columns([5.1,3.5,1.1],gap="small")
         with control_col:
